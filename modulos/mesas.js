@@ -1,11 +1,11 @@
 // ══════════════════════════════════════════════════════════════════════════════
-// VELAS KUKÚMITA — Mesas (vista 2.5D PÚBLICA)
-// Se carga DESPUÉS de app.js (usa: auth, _esAdminUI, mostrarToast, SHEET_ID y ADMIN_ENDPOINT).
+// YESOS POLO KUKÚMITA — Mesas (vista 2.5D PÚBLICA)
+// Se carga DESPUÉS de app.js (usa: auth, esCorreoAdmin, mostrarToast, SHEET_ID y CONFIG.APPS_SCRIPT_URL de config.js).
 //
 // PASO 1: las mesas con vista 2.5D (cámara inclinada: se ve la cara de arriba y el grosor del frente) y un texto por mesa.
 //   · Cualquier visitante puede ver las mesas, moverse (arrastrar, pellizcar, rueda) y tocar una
 //     mesa para acercarla y leer su texto. No puede cambiar nada.
-//   · Solo los administradores (_esAdminUI) ven el botón «✏️ Editar» para escribir el texto de cada mesa.
+//   · Solo los administradores (esCorreoAdmin) ven el botón «✏️ Editar» para escribir el texto de cada mesa.
 //     El servidor lo vuelve a comprobar con el token de Firebase (acción «mesaTexto» en codigo.gs),
 //     así que ocultar el botón no es la seguridad: la seguridad real está en el Apps Script.
 //
@@ -38,10 +38,10 @@
     var MAX_ESCALA = 4;
     var MAX_PAG = 6;             // máximo de «partes» (mesas gemelas) por mesa: cuando una mesa se llena, sigue en la parte 2, 3…
     var MAX_TEXTO = 500;         // máximo de letras por mesa (el servidor lo vuelve a limitar)
-    var CACHE_KEY = 'velas_mesas_textos_v1';
+    var CACHE_KEY = 'polo_mesas_textos_v1';
     var HOJA = 'Mesas';
-    var SHEET_ID_RESPALDO = '1jin2wMYingvbPD2csGxIbm5AhulfRvCRvIzAKJTUNMw';
-    var ENDPOINT_RESPALDO = 'https://script.google.com/macros/s/AKfycbyDp6hVMXjv8pNpbpmadzilQN-pOC2jitBiV1bn6meNdDteKEw-814ZvicOPYmxdTcH/exec';
+    var SHEET_ID_RESPALDO = '1LX-jUhxnbWYEQ8aa8cfbmCenWRYLGI8aHlojkfG7oNA';
+    var ENDPOINT_RESPALDO = 'https://script.google.com/macros/s/AKfycbwFkntGk9iV9AwFtsrL3tHMq8ZsHoz82dZBgWomWelALPXA6RR_uH0q7E_n842v6A9eIA/exec';
     var AC = NC + (MESAS_C - 1) * G, AF = NF + (MESAS_F - 1) * GF;   // medidas totales con huecos
     var CX = AC * TW / 2;                                // eje central (vista de frente: el punto de fuga está en el centro)
     var ZMAX = AF * TH;                                  // profundidad total del piso
@@ -79,9 +79,9 @@
     function norm(t) { return String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim(); }
     function esAdmin() {
         var u = (typeof auth !== 'undefined') ? auth.currentUser : null;
-        return (typeof _esAdminUI === 'function') && _esAdminUI(u);
+        return (typeof esCorreoAdmin === 'function') && esCorreoAdmin(u);
     }
-    function endpoint() { return window.ADMIN_ENDPOINT || ENDPOINT_RESPALDO; }
+    function endpoint() { return window.ADMIN_ENDPOINT || ((typeof CONFIG !== 'undefined' && CONFIG.APPS_SCRIPT_URL) ? CONFIG.APPS_SCRIPT_URL : ENDPOINT_RESPALDO); }
 
     // ── Modo móvil: una sola mesa a la vez (las 40 mesas con todos sus productos hacían ir lento el lienzo) ──
     // Celulares y tabletas táctiles: se dibuja solo la mesa actual y se cambia de mesa con las flechas ‹ ›.
@@ -131,7 +131,7 @@
         catRender();
     }
     (function engancharAuth() {
-        if (typeof auth === 'undefined' || !auth.onAuthStateChanged || typeof _esAdminUI !== 'function') {
+        if (typeof auth === 'undefined' || !auth.onAuthStateChanged || typeof esCorreoAdmin !== 'function') {
             setTimeout(engancharAuth, 300);
             return;
         }
@@ -519,14 +519,16 @@
 
     // ── Panel: texto de la mesa (público) y edición (administrador) ──
     function textoSel() { return S.sel ? (S.textos[clave(S.sel.mr, S.sel.mc)] || '') : ''; }
+    function textoPublicoSel() { return S.sel ? (S.textos[clave(S.sel.mr, S.sel.mc)] || textoAuto(S.sel.mr, S.sel.mc)) : ''; }
     function actualizarPanel(cambioDeMesa) {
         var cap = $('mesasCaption'), panel = $('mesasPanelAdmin');
         if (!cap || !panel) return;
         actualizarPag();
         var txt = textoSel();
         // Público: el texto completo de la mesa tocada
-        cap.textContent = txt;
-        cap.style.display = (!S.editando && S.sel && txt) ? 'block' : 'none';
+        var txtPub = textoPublicoSel();
+        cap.textContent = txtPub;
+        cap.style.display = (!S.editando && S.sel && txtPub) ? 'block' : 'none';
         // Administrador: panel para escribir
         panel.classList.toggle('visible', S.editando);
         if (S.editando) {
@@ -537,6 +539,7 @@
             ta.disabled = !S.sel;
             $('mesasGuardar').disabled = !S.sel;
             $('mesasQuitar').disabled = !S.sel || !txt;
+            ta.placeholder = (S.sel && textoAuto(S.sel.mr, S.sel.mc)) ? 'Se muestra sola como «' + textoAuto(S.sel.mr, S.sel.mc) + '». Escribe aquí para cambiar el título.' : 'Texto de esta mesa…';
             if (cambioDeMesa || document.activeElement !== ta) ta.value = txt;
             actualizarCelda();
         }
@@ -588,6 +591,7 @@
             if (!d.ok) throw new Error(d.error || 'Error del servidor');
             var k = clave(mr, mc);
             if (texto) S.textos[k] = texto; else delete S.textos[k];
+            S.ver++;
             S.recientes[k] = { t: texto, ts: Date.now() };   // la hoja tarda unos minutos en reflejarlo por CSV
             guardarCache();
             estado('✅ Guardado.');
@@ -648,7 +652,7 @@
                 if (Date.now() - rc.ts > 5 * 60 * 1000) { delete S.recientes[k]; return; }
                 if (rc.t) nuevo[k] = rc.t; else delete nuevo[k];
             });
-            S.textos = nuevo;
+            S.textos = nuevo; S.ver++;
             guardarCache();
             if (!hayCambios()) actualizarPanel(true);
             pedirDibujo();
@@ -657,10 +661,10 @@
     function cargarCache() {
         try {
             var o = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
-            if (o && typeof o === 'object' && !Object.keys(S.textos).length) S.textos = o;
+            if (o && typeof o === 'object' && !Object.keys(S.textos).length) { S.textos = o; S.ver++; }
         } catch (e) { /* sin copia guardada */ }
         try {
-            var c = JSON.parse(localStorage.getItem('velas_mesas_celdas_v1') || 'null');
+            var c = JSON.parse(localStorage.getItem('polo_mesas_celdas_v1') || 'null');
             if (c && typeof c === 'object' && !Object.keys(S.celdas).length) { S.celdas = c; S.ver++; }
         } catch (e) { /* sin copia guardada */ }
     }
@@ -707,7 +711,7 @@
             mapa[clave].items.push(p);
         }
         prods.forEach(function (p) {
-            (p.eventos || '').split('|').forEach(function (e) { e = e.trim().toLowerCase(); if (e) meter('e:' + e, 'e', e, p); });
+            (p.eventos || '').split(/[|\s]+/).forEach(function (e) { e = e.trim().toLowerCase(); if (e) meter('e:' + e, 'e', e, p); });
             (p.tipos || []).forEach(function (t) { t = String(t).trim().toLowerCase(); if (t) meter('t:' + t, 't', t, p); });
         });
         var cols = orden.map(function (k) { var c = mapa[k]; c.nombre = catNombre(c.tipo, c.valor); return c; });
@@ -834,7 +838,7 @@
     var PZ_ANCHO = 0.9;       // ancho de cada pieza respecto a su celda
     var PZ_THUMB = 192;       // las imágenes se guardan en memoria como miniaturas cuadradas de este tamaño
     var PZ_IMG = {};
-    var CZ = { ver: -1, lista: null, mapa: {} };
+    var CZ = { ver: -1, lista: null, n: -1, mapa: {}, auto: {} };
 
     function catalogo() { return (typeof listaProductos !== 'undefined' && listaProductos && listaProductos.length) ? listaProductos : []; }
     function productoDeVinculo(v) {
@@ -851,9 +855,9 @@
     // Reparte las celdas guardadas por mesa (ordenadas de atrás hacia adelante) y las enlaza con el catálogo
     function czIndexar() {
         var lista = (typeof listaProductos !== 'undefined') ? listaProductos : null;
-        var firmaTextos = JSON.stringify(S.textos);
-        if (CZ.ver === S.ver && CZ.lista === lista && CZ.edit === S.editando && CZ.textos === firmaTextos) return;
-        CZ.ver = S.ver; CZ.lista = lista; CZ.edit = S.editando; CZ.textos = firmaTextos; CZ.mapa = {};
+        var nLista = lista ? lista.length : 0;
+        if (CZ.ver === S.ver && CZ.lista === lista && CZ.n === nLista) return;
+        CZ.ver = S.ver; CZ.lista = lista; CZ.n = nLista; CZ.mapa = {}; CZ.auto = {};
         var porImg = {}, porNombre = {};
         catalogo().forEach(function (p) {
             if (p.imagen && !porImg[p.imagen]) porImg[p.imagen] = p;
@@ -865,28 +869,43 @@
             var mk = clave(Math.floor((r % NF) / MF), Math.floor(c / MC)) + '|' + Math.floor(r / NF);
             (CZ.mapa[mk] = CZ.mapa[mk] || []).push({ r: r, c: c, lr: r % MF, lc: c % MC, v: v, p: (v.i && porImg[v.i]) || (v.n && porNombre[v.n]) || null });
         });
-        // Vista pública automática: una mesa SIN ninguna celda guardada, cuyo texto trae un precio («$50 Pesos»), «Más Vendido»
-        // o «Centros de Mesa», muestra por sí sola los productos que le tocan (así no hay que llenarla y guardarla a mano).
-        // En cuanto un administrador guarda celdas en esa mesa, mandan las guardadas. Al editar no se usa (ahí se llena con los botones).
-        if (!S.editando) {
-            for (var vmr = 0; vmr < MESAS_F; vmr++) for (var vmc = 0; vmc < MESAS_C; vmc++) {
-                var hayGuardadas = false, vp;
-                for (vp = 0; vp < MAX_PAG; vp++) if (CZ.mapa[clave(vmr, vmc) + '|' + vp]) { hayGuardadas = true; break; }
-                if (hayGuardadas) continue;
-                var regla = reglaMesa(vmr, vmc); if (!regla) continue;
-                var cand = catProductos().filter(function (p) {
-                    if (regla.tipo === 'precio') return Math.abs(precioMostrado(p) - regla.valor) < 0.001 || Math.abs((parseFloat(p.precioNormal) || 0) - regla.valor) < 0.001;
-                    return regla.tipo === 'vendido' ? pzEsVendido(p) : pzEsCentros(p);
-                });
-                var n = 0, pg, lr, lc;
-                for (pg = 0; pg < MAX_PAG && n < cand.length; pg++) for (lr = 0; lr < MF && n < cand.length; lr++) for (lc = 0; lc < MC && n < cand.length; lc++) {
-                    var pr = cand[n++], mk2 = clave(vmr, vmc) + '|' + pg;
-                    (CZ.mapa[mk2] = CZ.mapa[mk2] || []).push({ r: pg * NF + vmr * MF + lr, c: vmc * MC + lc, lr: lr, lc: lc, v: { n: pr.nombre, i: pr.imagen || '' }, p: pr, auto: true });
+        czReflejoAutomatico();
+        Object.keys(CZ.mapa).forEach(function (mk) { CZ.mapa[mk].sort(function (a, b) { return a.r - b.r || a.c - b.c; }); });
+    }
+    // REFLEJO AUTOMÁTICO POR PRECIO: cada mesa cuyo texto es un precio («$50», «$50 Pesos»), «Más Vendido» o «Centros de Mesa»
+    // muestra sola los productos del catálogo que le tocan, en las celdas que no tienen un producto puesto a mano.
+    // No se guarda nada en la hoja: se calcula al dibujar, así que si cambia el precio de un producto o el texto de la mesa, se acomoda solo.
+    // (El botón «⚡ Llenar esta mesa» sirve para dejar esos productos fijos en sus celdas.)
+    function czReflejoAutomatico() {
+        var cat = catProductos(), mr, mc, pag, lr, lc;
+        if (!cat.length) return;
+        for (mr = 0; mr < MESAS_F; mr++) for (mc = 0; mc < MESAS_C; mc++) {
+            var regla = reglaMesa(mr, mc); if (!regla) continue;
+            var ya = {};
+            for (pag = 0; pag < MAX_PAG; pag++) (CZ.mapa[clave(mr, mc) + '|' + pag] || []).forEach(function (it) { if (it.p) ya[it.p.id] = 1; });
+            var pend = cat.filter(function (p) { return !ya[p.id] && cumpleReglaMesa(p, regla); });
+            var n = 0;
+            for (pag = 0; pag < MAX_PAG && n < pend.length; pag++) {
+                for (lr = 0; lr < MF && n < pend.length; lr++) {
+                    for (lc = 0; lc < MC && n < pend.length; lc++) {
+                        var r = pag * NF + mr * MF + lr, c = mc * MC + lc, k = clave(r, c);
+                        if (S.celdas[k]) continue;
+                        var p = pend[n++], it = { r: r, c: c, lr: lr, lc: lc, v: { n: p.nombre, i: p.imagen || '' }, p: p, auto: true };
+                        CZ.auto[k] = it;
+                        var mk = clave(mr, mc) + '|' + pag;
+                        (CZ.mapa[mk] = CZ.mapa[mk] || []).push(it);
+                    }
                 }
             }
         }
-        Object.keys(CZ.mapa).forEach(function (mk) { CZ.mapa[mk].sort(function (a, b) { return a.r - b.r || a.c - b.c; }); });
     }
+    function cumpleReglaMesa(p, r) {
+        if (r.tipo === 'precio') return Math.abs(precioMostrado(p) - r.valor) < 0.001 || Math.abs((parseFloat(p.precioNormal) || 0) - r.valor) < 0.001;
+        return r.tipo === 'vendido' ? pzEsVendido(p) : pzEsCentros(p);
+    }
+    // Lo que hay en una celda: lo puesto a mano o, si no, el producto que se muestra solo por el precio de la mesa
+    function valorCelda(k) { czIndexar(); return S.celdas[k] || (CZ.auto[k] ? { n: CZ.auto[k].v.n, i: CZ.auto[k].v.i } : null); }
+    function esCeldaAuto(k) { czIndexar(); return !S.celdas[k] && !!CZ.auto[k]; }
     function celdasMesaPag(mr, mc, pag) { czIndexar(); return CZ.mapa[clave(mr, mc) + '|' + pag] || []; }
     function celdasMesa(mr, mc) { return celdasMesaPag(mr, mc, pagActual(mr, mc)); }   // las de la parte que se está viendo
     // Cuántas partes tiene la mesa: hasta la última con productos. El administrador (editando) ve una más cuando la última está llena.
@@ -945,7 +964,7 @@
     // Editar celdas (administradores) ──
     function marcarSucia(mr, mc) {
         S.sucias[clave(mr, mc)] = true; S.ver++;
-        try { localStorage.setItem('velas_mesas_celdas_v1', JSON.stringify(S.celdas)); } catch (e) { /* sin almacenamiento */ }
+        try { localStorage.setItem('polo_mesas_celdas_v1', JSON.stringify(S.celdas)); } catch (e) { /* sin almacenamiento */ }
         clearTimeout(S.guardaTimer);
         S.guardaTimer = setTimeout(guardarCeldasPendientes, 1200);   // junta varios cambios seguidos en un solo envío
         estado('Guardando…');
@@ -953,15 +972,15 @@
     function actualizarCelda() {
         var caja = $('mesasCelda'); if (!caja) return;
         actualizarPag();
-        var ce = S.cel, k = ce ? clave(ce.r, ce.c) : '', v = ce ? S.celdas[k] : null, p = v ? productoDeVinculo(v) : null;
+        var ce = S.cel, k = ce ? clave(ce.r, ce.c) : '', v = ce ? valorCelda(k) : null, p = v ? productoDeVinculo(v) : null, auto = ce ? esCeldaAuto(k) : false;
         $('mesasCeldaTitulo').textContent = S.mover ? '↔ Moviendo… toca la celda de destino'
             : ce ? '🔲 Celda: fila ' + (ce.r % MF + 1) + ', columna ' + (ce.c % MC + 1)
             : S.sel ? 'Toca una celda de la mesa' : 'Toca una mesa';
         $('mesasCeldaActual').textContent = !ce ? '' : !v ? 'Vacía. Busca un producto para ponerlo aquí.'
-            : p ? '✔ ' + p.nombre + (precioMostrado(p) ? ' · $' + precioMostrado(p) : '')
+            : p ? '✔ ' + p.nombre + (precioMostrado(p) ? ' · $' + precioMostrado(p) : '') + (auto ? ' · se muestra aquí solo, por su precio' : '')
             : '⚠ ' + v.n + ' (ya no aparece en el catálogo)';
         $('mesasCeldaBuscar').disabled = !ce;
-        $('mesasCeldaQuitar').disabled = !v;
+        $('mesasCeldaQuitar').disabled = !v || auto;
         $('mesasCeldaMover').disabled = !S.mover && !v;
         $('mesasCeldaMover').textContent = S.mover ? '✖ Cancelar mover' : '↔ Mover';
         $('mesasLlenarMesa').disabled = !S.sel;
@@ -1015,18 +1034,19 @@
     }
     function quitarCelda() {
         if (!S.cel) return;
+        if (esCeldaAuto(clave(S.cel.r, S.cel.c))) { estado('Ese producto aparece solo porque su precio es el de esta mesa. Para sacarlo, muévelo a otra celda o cambia su precio.', true); return; }
         delete S.celdas[clave(S.cel.r, S.cel.c)];
         var m = mesaDeCelda(S.cel.r, S.cel.c); marcarSucia(m.mr, m.mc);
         actualizarCelda(); pedirDibujo();
     }
     function alternarMover() {
         if (S.mover) S.mover = null;
-        else if (S.cel && S.celdas[clave(S.cel.r, S.cel.c)]) { S.mover = { r: S.cel.r, c: S.cel.c }; estado('Toca la celda donde quieres ponerlo. Si ya hay un producto ahí, se intercambian.'); }
+        else if (S.cel && valorCelda(clave(S.cel.r, S.cel.c))) { S.mover = { r: S.cel.r, c: S.cel.c }; estado('Toca la celda donde quieres ponerlo. Si ya hay un producto ahí, se intercambian.'); }
         actualizarCelda(); pedirDibujo();
     }
     // Mueve el producto de la celda a a la celda b (si b ya tiene uno, se intercambian). Puede ser de otra mesa.
     function moverCelda(a, b) {
-        var ka = clave(a.r, a.c), kb = clave(b.r, b.c), va = S.celdas[ka], vb = S.celdas[kb];
+        var ka = clave(a.r, a.c), kb = clave(b.r, b.c), va = valorCelda(ka), vb = valorCelda(kb);
         S.mover = null;
         if (ka !== kb && va) {
             if (vb) S.celdas[ka] = vb; else delete S.celdas[ka];
@@ -1044,9 +1064,9 @@
     //   · «Más Vendido»                      → productos marcados como más vendidos
     //   · «Centros de Mesa»                  → productos con la etiqueta principal Centro de Mesa
     // Si una mesa 39 o 40 todavía no tiene texto, se asumen Centros de Mesa y Más Vendido respectivamente.
-    function reglaMesa(mr, mc) {
+    function reglaTexto(mr, mc) {
         var crudo = String(S.textos[clave(mr, mc)] || '').trim(), t = norm(crudo), n = numeroMesa(mr, mc);
-        var m = /^\$\s*(\d+(?:\.\d+)?)/.exec(crudo) || /^(\d+(?:\.\d+)?)\s*pesos/i.exec(crudo);
+        var m = /^\$\s*(\d+(?:\.\d+)?)/.exec(crudo) || /^(\d+(?:\.\d+)?)\s*(?:pesos|mxn|m\.n\.)?\s*$/i.exec(crudo) || /^(\d+(?:\.\d+)?)\s*pesos/i.exec(crudo);
         if (m) return { tipo: 'precio', valor: parseFloat(m[1]) };
         if (/vendido/.test(t)) return { tipo: 'vendido' };
         if (/centros? de mesa/.test(t)) return { tipo: 'centros' };
@@ -1055,6 +1075,52 @@
         if (!t && n === 39) return { tipo: 'centros' };
         if (!t && n === 40) return { tipo: 'vendido' };
         return null;
+    }
+    // ── MESAS AUTOMÁTICAS POR PRECIO ──
+    // Cada precio distinto del catálogo tiene SU mesa, exista o no el texto de esa mesa en la hoja:
+    //   · Si una mesa ya tiene escrito un precio («$50 Pesos»), esa mesa se queda con ese precio (como siempre).
+    //   · Los precios que todavía no tienen mesa se reparten, de menor a mayor, entre las mesas SIN texto
+    //     (en orden: 1, 2, 3…; la 39 y la 40 siguen reservadas para Centros de Mesa y Más Vendido).
+    //   · Esas mesas muestran solas el título «$X Pesos». Si el administrador escribe un texto, el texto manda.
+    // No se guarda nada: se recalcula con el catálogo, así que un producto nuevo con un precio nuevo crea su mesa solo.
+    var EF = { clave: '', reglas: {}, sinMesa: [] };
+    function precioClave(p) { return Math.round(precioMostrado(p) * 100) / 100; }
+    function reglasAutomaticas() {
+        var L = catalogo(), suma = 0;
+        L.forEach(function (p) { suma += precioMostrado(p); });
+        var ck = S.ver + '|' + L.length + '|' + suma;
+        if (EF.clave === ck) return EF;
+        EF = { clave: ck, reglas: {}, sinMesa: [] };
+        if (!L.length) return EF;
+        var tomados = {}, libres = [], mr, mc;
+        for (mr = 0; mr < MESAS_F; mr++) for (mc = 0; mc < MESAS_C; mc++) {
+            var rt = reglaTexto(mr, mc);
+            if (rt) { if (rt.tipo === 'precio') tomados[Math.round(rt.valor * 100) / 100] = 1; }
+            else if (!String(S.textos[clave(mr, mc)] || '').trim()) libres.push([mr, mc]);
+        }
+        var vistos = {}, precios = [];
+        catProductos().forEach(function (p) {
+            var v = precioClave(p);
+            if (v > 0 && !tomados[v] && !vistos[v]) { vistos[v] = 1; precios.push(v); }
+        });
+        precios.sort(function (a, b) { return a - b; });
+        precios.forEach(function (v, i) {
+            if (i < libres.length) EF.reglas[clave(libres[i][0], libres[i][1])] = { tipo: 'precio', valor: v, auto: true };
+            else EF.sinMesa.push(v);
+        });
+        if (EF.sinMesa.length) console.warn('[mesas] no hay mesas libres para estos precios:', EF.sinMesa);
+        return EF;
+    }
+    // Título que se muestra en una mesa creada automáticamente (vacío si la mesa no es automática)
+    function textoAuto(mr, mc) {
+        var r = reglasAutomaticas().reglas[clave(mr, mc)];
+        return r ? ('$' + r.valor + ' Pesos') : '';
+    }
+    function reglaMesa(mr, mc) {
+        var r = reglaTexto(mr, mc);
+        if (r) return r;
+        if (String(S.textos[clave(mr, mc)] || '').trim()) return null;   // tiene un texto propio sin precio: se respeta
+        return reglasAutomaticas().reglas[clave(mr, mc)] || null;
     }
     function pzEsCentros(p) { return (p.tipos || []).some(function (t) { return /centros?[ -]de[ -]mesa/.test(norm(t)); }); }
     function pzEsVendido(p) { return !!p.masVendido || (p.tipos || []).some(function (t) { return /vendido/.test(norm(t)); }); }
@@ -1083,7 +1149,7 @@
     function pendientesMesa(mr, mc) {
         var r = reglaMesa(mr, mc); if (!r) return null;
         var ya = {}, p0;
-        for (p0 = 0; p0 < MAX_PAG; p0++) celdasMesaPag(mr, mc, p0).forEach(function (it) { if (it.p) ya[it.p.id] = 1; });   // sin repetir los de ninguna parte
+        for (p0 = 0; p0 < MAX_PAG; p0++) celdasMesaPag(mr, mc, p0).forEach(function (it) { if (it.p && !it.auto) ya[it.p.id] = 1; });   // sin repetir los de ninguna parte
         var lista = catProductos().filter(function (p) {
             if (ya[p.id]) return false;
             if (r.tipo === 'precio') return Math.abs(precioMostrado(p) - r.valor) < 0.001 || Math.abs((parseFloat(p.precioNormal) || 0) - r.valor) < 0.001;
@@ -1105,6 +1171,11 @@
                     var p = pend[n++]; S.celdas[k] = { n: p.nombre, i: p.imagen || '' };
                 }
             }
+        }
+        if (n && pm.regla.auto) {   // mesa automática: se le deja su título para que siga siendo la mesa de ese precio
+            var tit = '$' + pm.regla.valor + ' Pesos';
+            S.textos[clave(mr, mc)] = tit; guardarCache();
+            enviar(mr, mc, tit, true);
         }
         if (n) marcarSucia(mr, mc);
         return n;
@@ -1184,7 +1255,7 @@
                 Object.keys(S.celdas).forEach(function (k) { if (dePro(k)) nuevo[k] = S.celdas[k]; });
             }
             S.celdas = nuevo; S.ver++;
-            try { localStorage.setItem('velas_mesas_celdas_v1', JSON.stringify(S.celdas)); } catch (e) { /* sin almacenamiento */ }
+            try { localStorage.setItem('polo_mesas_celdas_v1', JSON.stringify(S.celdas)); } catch (e) { /* sin almacenamiento */ }
             actualizarCelda(); pedirDibujo();
         }).catch(function (e) { console.warn('[mesas] no se pudieron leer las celdas:', e); });
     }
@@ -1361,7 +1432,7 @@
         for (var mr = 0; mr < MESAS_F; mr++) {
             for (var mc = 0; mc < MESAS_C; mc++) {
                 if (!dibujable(mr, mc)) continue;
-                var texto = S.textos[clave(mr, mc)], vacio = false;
+                var texto = S.textos[clave(mr, mc)] || textoAuto(mr, mc), vacio = false;
                 if (!texto) {
                     // Al editar, las mesas sin texto muestran una pista tenue
                     if (!(S.editando && TW * k >= 9)) continue;
