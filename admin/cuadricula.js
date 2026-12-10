@@ -9,6 +9,8 @@
 //   · Se arrastra un producto y se suelta sobre la posición donde debe quedar; los demás se recorren. Se puede repetir
 //     las veces que se quiera, deshacer, o descartar todo. Nada se escribe en la hoja hasta presionar
 //     «Guardar y mover productos» (acción «reordenar» del Apps Script, que vuelve a verificar el token de Firebase).
+//   · «☑️ Seleccionar para eliminar»: se marcan varios productos con un clic (o todos los de una zona) y se borran de la hoja de una sola vez
+//     (acción «eliminarvarios» del Apps Script: verifica cada fila por su nombre y los de abajo suben sin dejar huecos).
 //   · Separación de zonas: una línea marca dónde empieza cada página del sitio (cada 30 productos = 3 filas de 10) y un
 //     filtro por evento/celebración, etiqueta, más vendidos u ofertas resalta (o muestra solo) esa zona.
 // ══════════════════════════════════════════════════════════════════════════════
@@ -25,6 +27,9 @@
     var btnAjustes = null, menuAjustes = null, chkOscuro = null;
     var observador = null, scrollBloqueado = false, ocultos = [];
     var filtro = '', soloFiltro = false, guardando = false, arrastrando = null, recienId = null;
+    // Selección para eliminar varios productos (seleccion: id del producto → true)
+    var modoSel = false, seleccion = {};
+    var btnSelModo = null, btnSelVisibles = null, btnSelQuitar = null, btnSelEliminar = null, lblSel = null;
 
     function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
     function esAdmin() {
@@ -67,6 +72,7 @@
         orden = items.slice();
         historial = [];
         filtro = ''; soloFiltro = false; recienId = null;
+        modoSel = false; seleccion = {};
     }
 
     function coincide(it, f) {
@@ -147,12 +153,13 @@
                 frag.appendChild(el('div', 'cg-pagina', 'Página ' + pag + ' del sitio · posiciones ' + (i + 1) + ' a ' + Math.min(i + POR_PAGINA, orden.length)));
             }
             var c = el('div', 'cg-celda');
-            c.setAttribute('draggable', 'true');
+            c.setAttribute('draggable', modoSel ? 'false' : 'true');
             c.setAttribute('data-i', String(i));
             c.title = it.nombre;
             if (posOriginal[it.id] !== i) c.classList.add('cg-cambio');
             if (hayFiltro) c.classList.add(ok ? 'cg-resalta' : 'cg-tenue');
             if (it.id === recienId) c.classList.add('cg-recien');
+            if (modoSel && seleccion[it.id]) c.classList.add('cg-marcada');
             var foto = el('div', 'cg-foto');
             if (it.img) { var im = document.createElement('img'); im.setAttribute('data-src', it.img); im.alt = ''; im.decoding = 'async'; im.draggable = false; foto.appendChild(im); if (observador) observador.observe(im); }
             var envoltura = el('div', 'cg-fotowrap');
@@ -190,6 +197,71 @@
         btnGuardar.disabled = guardando || n === 0;
         btnDescartar.disabled = guardando || n === 0;
         btnDeshacer.disabled = guardando || !historial.length;
+        refrescarSel();
+    }
+    // ── Selección para eliminar ──
+    function refrescarSel() {
+        if (!btnSelModo) return;
+        var n = Object.keys(seleccion).length;
+        btnSelModo.textContent = modoSel ? '✖ Salir de la selección' : '☑️ Seleccionar para eliminar';
+        btnSelModo.disabled = guardando;
+        [btnSelVisibles, btnSelQuitar, btnSelEliminar, lblSel].forEach(function (b) { b.style.display = modoSel ? '' : 'none'; });
+        btnSelVisibles.disabled = btnSelQuitar.disabled = guardando;
+        btnSelEliminar.textContent = '🗑️ Eliminar ' + n;
+        btnSelEliminar.disabled = guardando || !n;
+        lblSel.textContent = n ? n + (n === 1 ? ' marcado' : ' marcados') : 'Haz clic en las fotos para marcarlas.';
+        if (grid) grid.classList.toggle('cg-modo-sel', modoSel);
+    }
+    // Pone o quita la marca roja (y el arrastre) en las celdas que ya están dibujadas, sin volver a pintar todo
+    function marcarCeldas() {
+        Array.prototype.forEach.call(grid.querySelectorAll('.cg-celda'), function (c) {
+            var it = orden[Number(c.getAttribute('data-i'))];
+            c.classList.toggle('cg-marcada', !!(modoSel && it && seleccion[it.id]));
+            c.setAttribute('draggable', modoSel ? 'false' : 'true');
+        });
+    }
+    function alternarModoSel() {
+        if (guardando) return;
+        if (!modoSel && cambios()) { mensaje('Primero guarda o descarta los cambios de posición; luego podrás seleccionar productos para eliminar.', true); return; }
+        modoSel = !modoSel; if (!modoSel) seleccion = {};
+        mensaje('');
+        marcarCeldas(); refrescarSel();
+    }
+    function marcarVisibles() {
+        // Con una zona elegida en el filtro: solo los de esa zona. Sin filtro: todos los productos.
+        orden.forEach(function (it) { if (!filtro || coincide(it, filtro)) seleccion[it.id] = true; });
+        marcarCeldas(); refrescarSel();
+    }
+    function quitarMarcas() { seleccion = {}; marcarCeldas(); refrescarSel(); }
+    function eliminarSeleccion() {
+        if (guardando) return;
+        var lista = Object.keys(seleccion).map(function (id) { return porId[id]; }).filter(Boolean);
+        var n = lista.length;
+        if (!n) return;
+        lista.sort(function (a, b) { return a.fila - b.fila; });
+        var muestra = lista.slice(0, 8).map(function (it) { return it.nombre; }).join('\n• ');
+        if (!window.confirm('Vas a ELIMINAR ' + n + ' producto' + (n > 1 ? 's' : '') + ' de la hoja de Google Sheets (no se puede deshacer y desaparecerán del sitio para todos):\n\n• ' + muestra + (n > 8 ? '\n… y ' + (n - 8) + ' más' : '') + '\n\nLos productos de abajo subirán de fila. ¿Eliminar?')) return;
+        if (n >= 10 && !window.confirm('Son ' + n + ' productos. ¿Confirmas otra vez que quieres eliminarlos todos?')) return;
+        guardando = true; estado(); mensaje('Eliminando ' + n + ' productos… no cierres esta pantalla.');
+        enviar({ accion: 'eliminarvarios', items: lista.map(function (it) { return { fila: it.fila, nombre: it.nombre }; }) }).then(function (d) {
+            guardando = false; mensaje('');
+            var elim = (d.eliminados || []).length, om = d.omitidos || [];
+            if (!elim) {   // no se borró nada: la pantalla sigue abierta para que se pueda revisar
+                estado(); mensaje('No se eliminó ningún producto.', true);
+                avisoEliminados(d, function () { });
+                return;
+            }
+            toast('🗑️ ' + elim + (elim === 1 ? ' producto eliminado' : ' productos eliminados') + (om.length ? ' · ' + om.length + ' omitidos' : ''));
+            // Las filas de abajo subieron: se cierra la cuadrícula y se recarga el catálogo desde la hoja.
+            var despues = function () {
+                cerrar(true);
+                if (typeof cargarDesdeGoogleSheets === 'function') setTimeout(cargarDesdeGoogleSheets, 1200);
+            };
+            avisoEliminados(d, despues);
+        }).catch(function (e) {
+            guardando = false; estado();
+            mensaje('No se pudo eliminar: ' + traducirError(e) + ' (Si dudas, revisa la hoja: pudo borrarse algo antes del error.)', true);
+        });
     }
     function mensaje(t, error) { txtMsg.textContent = t || ''; txtMsg.style.color = error ? '#c0392b' : ''; }
 
@@ -248,7 +320,7 @@
     function limpiarDestino() { var d = grid.querySelector('.cg-destino'); if (d) d.classList.remove('cg-destino'); }
     function engancharArrastre() {
         grid.addEventListener('dragstart', function (e) {
-            var c = celdaDe(e); if (!c || guardando) { e.preventDefault(); return; }
+            var c = celdaDe(e); if (!c || guardando || modoSel) { e.preventDefault(); return; }
             arrastrando = Number(c.getAttribute('data-i'));
             e.dataTransfer.effectAllowed = 'move';
             try { e.dataTransfer.setData('text/plain', String(arrastrando)); } catch (x) { /* nada */ }
@@ -329,6 +401,19 @@
         if (sin) caja.appendChild(el('p', 'cg-modal-txt', (sin === 1 ? 'Una imagen' : sin + ' imágenes') + ' se subió antes de que el sistema guardara enlaces de borrado, así que ' + 'tendrás que quitar' + (sin === 1 ? 'la' : 'las') + ' a mano desde tu cuenta de ImgBB.'));
         var f = el('div', 'cg-modal-fila'); var ok = el('button', 'cg-btn principal', 'Listo'); ok.type = 'button';
         ok.addEventListener('click', function () { cerrarModal(); alCerrar(); });
+        f.appendChild(ok); caja.appendChild(f);
+    }
+
+    // Tras eliminar varios: si el servidor omitió alguno (la hoja había cambiado), se explica cuáles y por qué; luego, lo de ImgBB
+    function avisoEliminados(d, alCerrar) {
+        var om = d.omitidos || [];
+        if (!om.length) { avisoImgbb(d, alCerrar); return; }
+        var caja = abrirModal('Algunos productos no se eliminaron');
+        caja.appendChild(el('p', 'cg-modal-txt', 'Se eliminaron ' + (d.eliminados || []).length + '. Estos se omitieron para no borrar algo equivocado:'));
+        om.slice(0, 12).forEach(function (o) { caja.appendChild(el('p', 'cg-modal-txt', '• ' + o.nombre + ' — ' + o.motivo)); });
+        if (om.length > 12) caja.appendChild(el('p', 'cg-modal-txt', '… y ' + (om.length - 12) + ' más.'));
+        var f = el('div', 'cg-modal-fila'); var ok = el('button', 'cg-btn principal', 'Continuar'); ok.type = 'button';
+        ok.addEventListener('click', function () { cerrarModal(); avisoImgbb(d, alCerrar); });
         f.appendChild(ok); caja.appendChild(f);
     }
 
@@ -456,6 +541,15 @@
     }
 
     function clicBotonProducto(e) {
+        if (modoSel) {   // modo selección: un clic en cualquier parte del producto lo marca o desmarca
+            var cs = e.target && e.target.closest ? e.target.closest('.cg-celda') : null;
+            if (!cs || guardando) return;
+            var its = orden[Number(cs.getAttribute('data-i'))]; if (!its) return;
+            if (seleccion[its.id]) delete seleccion[its.id]; else seleccion[its.id] = true;
+            cs.classList.toggle('cg-marcada', !!seleccion[its.id]);
+            refrescarSel();
+            return;
+        }
         var b = e.target && e.target.closest ? e.target.closest('.cg-lapiz, .cg-borrar, [data-campo]') : null;
         if (!b || guardando) return;
         e.preventDefault(); e.stopPropagation();
@@ -506,6 +600,16 @@
         btnAjustes.addEventListener('click', function (e) { e.stopPropagation(); menuAjustes.hidden = !menuAjustes.hidden; });
         overlay.addEventListener('click', function (e) { if (!menuAjustes.hidden && !(e.target.closest && e.target.closest('.cg-ajustes-menu'))) menuAjustes.hidden = true; });
 
+        var barraSel = el('div', 'cg-barra-sel');
+        btnSelModo = el('button', 'cg-btn', '☑️ Seleccionar para eliminar'); btnSelModo.type = 'button';
+        btnSelVisibles = el('button', 'cg-btn', 'Marcar los visibles'); btnSelVisibles.type = 'button';
+        btnSelVisibles.title = 'Marca todos los productos de la zona elegida (o todos, si no hay zona elegida)';
+        btnSelQuitar = el('button', 'cg-btn', 'Quitar marcas'); btnSelQuitar.type = 'button';
+        btnSelEliminar = el('button', 'cg-btn peligro', '🗑️ Eliminar 0'); btnSelEliminar.type = 'button';
+        lblSel = el('span', 'cg-sel-cuenta', '');
+        [btnSelModo, btnSelVisibles, btnSelQuitar, btnSelEliminar, lblSel].forEach(function (b) { barraSel.appendChild(b); });
+        overlay.appendChild(barraSel);
+
         var barra = el('div', 'cg-ayuda');
         barra.appendChild(el('span', '', 'Arrastra un producto y suéltalo sobre la posición donde quieres que quede; los demás se recorren. No se guarda nada en la hoja hasta presionar «Guardar y mover productos».'));
         txtMsg = el('span', 'cg-msg'); barra.appendChild(txtMsg);
@@ -522,6 +626,10 @@
         btnDeshacer.addEventListener('click', deshacer);
         btnDescartar.addEventListener('click', descartar);
         btnGuardar.addEventListener('click', guardar);
+        btnSelModo.addEventListener('click', alternarModoSel);
+        btnSelVisibles.addEventListener('click', marcarVisibles);
+        btnSelQuitar.addEventListener('click', quitarMarcas);
+        btnSelEliminar.addEventListener('click', eliminarSeleccion);
         btnCerrar.addEventListener('click', function () { cerrar(false); });
         engancharArrastre();
         grid.addEventListener('click', clicBotonProducto);

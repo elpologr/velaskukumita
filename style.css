@@ -4491,6 +4491,31 @@ body.modo-oscuro .btn-privacidad-drawer:hover { background: #3a2e26 !important; 
 #pantallaCuadricula.cg-oscuro .cg-enlace { background: #3a1f24; color: #ff9aa8; }
 #pantallaCuadricula.cg-oscuro .cg-sel { background: #2a1f18; color: #fbefdc; }
 
+/* ── Cuadrícula: seleccionar varios productos para eliminar ── */
+#pantallaCuadricula .cg-barra-sel {
+    flex: 0 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 16px;
+    background: #f3ece4; border-bottom: 1px solid #e8ddd5;
+}
+#pantallaCuadricula .cg-barra-sel .cg-btn { background: #efe7df; color: #2a1d12; }
+#pantallaCuadricula .cg-barra-sel .cg-btn:hover:not(:disabled) { background: #e4d8cc; }
+#pantallaCuadricula .cg-barra-sel .cg-btn.peligro { background: #c62828; color: #fff; }
+#pantallaCuadricula .cg-barra-sel .cg-btn.peligro:hover:not(:disabled) { background: #d73535; }
+#pantallaCuadricula .cg-sel-cuenta { font-size: 0.85rem; font-weight: 700; color: #6b5a4e; }
+#pantallaCuadricula .cg-modo-sel .cg-celda { cursor: pointer; }
+#pantallaCuadricula .cg-modo-sel .cg-lapiz, #pantallaCuadricula .cg-modo-sel .cg-borrar { display: none; }
+#pantallaCuadricula .cg-modo-sel .cg-nombre, #pantallaCuadricula .cg-modo-sel .cg-p-normal, #pantallaCuadricula .cg-modo-sel .cg-p-oferta { cursor: pointer; }
+#pantallaCuadricula .cg-modo-sel .cg-nombre:hover, #pantallaCuadricula .cg-modo-sel .cg-p-normal:hover, #pantallaCuadricula .cg-modo-sel .cg-p-oferta:hover { background: none; }
+#pantallaCuadricula .cg-celda.cg-marcada { border-color: #c62828; box-shadow: 0 0 0 3px rgba(198, 40, 40, 0.55); }
+#pantallaCuadricula .cg-celda.cg-marcada .cg-foto { opacity: 0.55; }
+#pantallaCuadricula .cg-celda.cg-marcada .cg-fotowrap::after {
+    content: '✓'; position: absolute; top: 5px; right: 5px; width: 24px; height: 24px; border-radius: 50%;
+    background: #c62828; color: #fff; font-weight: 800; font-size: 15px; line-height: 24px; text-align: center; pointer-events: none;
+}
+#pantallaCuadricula.cg-oscuro .cg-barra-sel { background: #201813; border-bottom-color: #3a2b20; }
+#pantallaCuadricula.cg-oscuro .cg-barra-sel .cg-btn { background: #3a2b20; color: #fbefdc; }
+#pantallaCuadricula.cg-oscuro .cg-barra-sel .cg-btn.peligro { background: #c62828; color: #fff; }
+#pantallaCuadricula.cg-oscuro .cg-sel-cuenta { color: #c9b8a4; }
+
 
 /* ===== MARCO «AGREGAR PRODUCTO» al final del catálogo (recorte de tijeras; solo administradores, última página) ===== */
 .marco-agregar-producto {
