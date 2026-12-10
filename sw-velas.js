@@ -8,14 +8,14 @@
 //     Firebase guarda la sesión por su cuenta (IndexedDB), este archivo no la ve.
 //  4. «Primero red, luego copia»: el administrador siempre recibe el código más nuevo; la copia solo se usa sin internet o si la red tarda más de 3 s.
 // CUÁNDO SUBIR VERSION: solo si agregas o quitas archivos de la lista de abajo (los que ya están se actualizan solos con la red).
-const VERSION = 8;
+const VERSION = 9;
 const CACHE = "velas-kukumita-v" + VERSION;
 const ESPERA_RED = 3000;
 
 const ARCHIVOS = [
   "./", "index.html", "config.js", "app.js",
-  "style.css", "modulos/mesas.css",
-  "admin/admin-producto-ui.js", "admin/lista-precios-admin.js", "admin/descripciones-fijas.js", "admin/sin-precio.js", "admin/editar-recorte-principal.js", "admin/cuadricula.js",
+  "style.css", "modulos/mesas.css", "admin/subida-masiva.css",
+  "admin/admin-producto-ui.js", "admin/subida-masiva.js", "admin/lista-precios-admin.js", "admin/descripciones-fijas.js", "admin/sin-precio.js", "admin/editar-recorte-principal.js", "admin/cuadricula.js",
   "modulos/galeria-lista-precios.js", "modulos/festividades.js", "modulos/destacados-fechas.js", "modulos/zonas-imagen.js", "modulos/config-sitio.js", "modulos/mesas.js", "modulos/historial-atras.js",
   "pwa/pwa-velas.js", "pwa/manifest-velas.webmanifest",
   "imagenes/icono-180-velas.png", "imagenes/icono-192-velas.png", "imagenes/icono-512-velas.png", "imagenes/icono-maskable-512-velas.png",

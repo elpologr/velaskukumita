@@ -7052,15 +7052,41 @@ function _toggleZonaOfertaProductoEdit() {
     if (zona) zona.style.display = (chk && chk.checked && _lpModo('edit') === 'precio') ? 'block' : 'none';
 }
 
-async function guardarProductoAdmin() {
-    if (_adminGuardando) return;
+// Vacía todo el formulario de «Agregar producto» (también lo usa el lote de productos: admin/subida-masiva.js)
+function limpiarFormularioProducto() {
+    ['inputNombreProducto', 'inputTextoImagenProducto', 'inputDescripcionProducto', 'inputPrecioProducto', 'inputPrecioMayoreoProducto',
+     'inputStockProducto',
+     'inputAltoProducto', 'inputAnchoProducto', 'inputVideoYoutubeProducto', 'inputFilaProducto',
+     'inputPrecioOfertaProducto']
+        .forEach(function (id) {
+            var el = document.getElementById(id);
+            if (el) el.value = '';
+        });
+    ['inputEnOfertaProducto', 'inputMasVendidoProducto']
+        .forEach(function (id) {
+            var el = document.getElementById(id);
+            if (el) el.checked = false;
+        });
+    _lpCargar('add', 'precio', []);
+    _toggleZonaOfertaProducto();
+    document.querySelectorAll('.chk-etiqueta-principal-producto:checked').forEach(function (chk) {
+        chk.checked = false;
+    });
+    document.querySelectorAll('.chk-evento-producto:checked').forEach(function (chk) {
+        chk.checked = false;
+    });
+    var _inputEventoOtro = document.getElementById('inputEventoOtroProducto');
+    if (_inputEventoOtro) _inputEventoOtro.value = '';
+    var _chkMostrarTxt = document.getElementById('inputMostrarTextoImagenProducto');
+    if (_chkMostrarTxt) _chkMostrarTxt.checked = true;
+    _limpiarImagenesProducto();
+    _restablecerTextoImagenPlantilla();
+    _actualizarTextoSobreImagen();
+}
 
-    var user = (typeof auth !== 'undefined') ? auth.currentUser : null;
-    if (!_esAdminUI(user)) {
-        _statusAdmin('Tu sesión no está autorizada.', true);
-        return;
-    }
-
+// Lee y valida el formulario. Devuelve { cuerpo, nombre, filaDestino, modoPrecio, rl } (cuerpo SIN idToken ni listaPrecios)
+// o null si algo falta (ya mostró el aviso en rojo).
+function _leerFormularioProductoAdmin() {
     var nombre          = ((document.getElementById('inputNombreProducto')          || {}).value || '').trim();
     var textoImagen     = _textoSobreImagenActual();
     var mostrarTextoImagen = (document.getElementById('inputMostrarTextoImagenProducto') || {}).checked === false ? 'no' : 'si';
@@ -7084,55 +7110,46 @@ async function guardarProductoAdmin() {
     var precioOferta    = ((document.getElementById('inputPrecioOfertaProducto') || {}).value || '').trim();
 
     // Modo «Revisar precios»: el precio sale de la lista (el más bajo) y no hay mayoreo ni precio de oferta
-    var modoPrecio = _lpModo('add'), listaPrecios = '';
+    var modoPrecio = _lpModo('add'), _rl = null;
     if (modoPrecio === 'revisar') {
-        var _rl = _lpRecolectar('add');
-        if (!_rl.ok) { _statusAdmin(_rl.error, true); return; }
+        _rl = _lpRecolectar('add');
+        if (!_rl.ok) { _statusAdmin(_rl.error, true); return null; }
         precio = String(_rl.minimo); precioMayoreo = ''; precioOferta = '';
     } else if (modoPrecio === 'sinprecio') {
         precio = '0'; precioMayoreo = ''; precioOferta = '';   // «Sin precio»: se guarda 0 y el servidor marca la columna T
     }
 
     if (!nombre) {
-        _statusAdmin('Escribe el nombre del producto.', true); return;
+        _statusAdmin('Escribe el nombre del producto.', true); return null;
     }
     if (precio === '' || isNaN(Number(precio)) || Number(precio) < 0) {
-        _statusAdmin('Escribe un precio válido.', true); return;
+        _statusAdmin('Escribe un precio válido.', true); return null;
     }
     if (precioMayoreo !== '' && (isNaN(Number(precioMayoreo)) || Number(precioMayoreo) < 0)) {
-        _statusAdmin('El precio de mayoreo debe ser un número válido.', true); return;
+        _statusAdmin('El precio de mayoreo debe ser un número válido.', true); return null;
     }
     if (stock !== '' && (isNaN(Number(stock)) || Number(stock) < 0)) {
-        _statusAdmin('La existencia debe ser un número.', true); return;
+        _statusAdmin('La existencia debe ser un número.', true); return null;
     }
     if (videoYoutube !== '' && !/^https:\/\/(www\.)?youtube\.com\/embed\/[\w-]{11}(\?.*)?$/.test(videoYoutube)) {
-        _statusAdmin('El video debe ser un link embed de YouTube (youtube.com/embed/…).', true); return;
+        _statusAdmin('El video debe ser un link embed de YouTube (youtube.com/embed/…).', true); return null;
     }
     if (filaDestino !== '' && (isNaN(Number(filaDestino)) || !Number.isInteger(Number(filaDestino)) || Number(filaDestino) < 2)) {
-        _statusAdmin('La posición en la hoja debe ser un número entero de 2 en adelante.', true); return;
+        _statusAdmin('La posición en la hoja debe ser un número entero de 2 en adelante.', true); return null;
     }
     if (precioOferta !== '' && (isNaN(Number(precioOferta)) || Number(precioOferta) < 0)) {
-        _statusAdmin('El precio de oferta debe ser un número válido.', true); return;
+        _statusAdmin('El precio de oferta debe ser un número válido.', true); return null;
     }
     if (precioOferta !== '' && precio !== '' && Number(precioOferta) >= Number(precio)) {
-        _statusAdmin('El precio de oferta debe ser menor al precio original.', true); return;
+        _statusAdmin('El precio de oferta debe ser menor al precio original.', true); return null;
     }
     if (!_adminImagenesProducto.length) {
-        _statusAdmin('Agrega una imagen del producto.', true); return;
+        _statusAdmin('Agrega una imagen del producto.', true); return null;
     }
 
-    var btn = document.getElementById('btnGuardarProductoAdmin');
-    _adminGuardando = true;
-    if (btn) { btn.disabled = true; btn.textContent = '⏳ Guardando…'; }
-    _statusAdmin('Subiendo imagen y guardando en la hoja…', false);
-
-    try {
-        // Token fresco de Firebase — el servidor lo verifica antes de escribir
-        var idToken = await user.getIdToken(true);
-        if (modoPrecio === 'revisar') listaPrecios = await _lpResolverParaGuardar(_rl, idToken, function (m) { _statusAdmin(m, false); });
-
-        var cuerpo = {
-            idToken:           idToken,
+    return {
+        nombre: nombre, filaDestino: filaDestino, modoPrecio: modoPrecio, rl: _rl,
+        cuerpo: {
             nombre:            nombre,
             textoImagen:       textoImagen,
             mostrarTextoImagen: mostrarTextoImagen,
@@ -7150,58 +7167,85 @@ async function guardarProductoAdmin() {
             filaDestino:       filaDestino,
             precioOferta:      precioOferta,
             modoPrecio:        (modoPrecio === 'revisar' || modoPrecio === 'sinprecio') ? modoPrecio : '',
-            listaPrecios:      listaPrecios,
+            listaPrecios:      '',
             imagenes:          _adminImagenesProducto.map(function (x) { return x.base64; }),
             imagenesNombres:   _adminImagenesProducto.map(function (x) { return x.nombre; }),
             // Punto de enfoque de CADA imagen ("X,Y" en %), mismo orden que "imagenes".
             enfoques:          _adminImagenesProducto.map(function (x) {
                                     return (typeof x.enfoqueX === 'number') ? (x.enfoqueX + ',' + x.enfoqueY) : '';
                                 })
-        };
+        }
+    };
+}
 
-        // text/plain evita el preflight CORS, que Apps Script no responde
-        var resp = await fetch(ADMIN_ENDPOINT, {
-            method:  'POST',
-            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body:    JSON.stringify(cuerpo)
-        });
+// Envía un producto ya armado al Apps Script. Devuelve { ok:true, fila }; si el servidor responde con error lanza un Error con .delServidor = true
+// (en ese caso el producto NO se escribió en la hoja).
+async function _enviarProductoAdmin(cuerpo, idToken) {
+    cuerpo.idToken = idToken;
+    // text/plain evita el preflight CORS, que Apps Script no responde
+    var resp = await fetch(ADMIN_ENDPOINT, {
+        method:  'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body:    JSON.stringify(cuerpo)
+    });
+    var data = await resp.json();
+    if (!data.ok) { var e = new Error(data.error || 'Error del servidor'); e.delServidor = true; throw e; }
+    return data;
+}
 
-        var data = await resp.json();
-        if (!data.ok) throw new Error(data.error || 'Error del servidor');
+function _textoBtnGuardarProducto() {
+    return (window.SubidaMasiva && window.SubidaMasiva.activo()) ? window.SubidaMasiva.textoBtn() : '💾 Guardar producto';
+}
+
+async function guardarProductoAdmin() {
+    if (_adminGuardando) return;
+
+    var user = (typeof auth !== 'undefined') ? auth.currentUser : null;
+    if (!_esAdminUI(user)) {
+        _statusAdmin('Tu sesión no está autorizada.', true);
+        return;
+    }
+
+    var lec = _leerFormularioProductoAdmin();
+    if (!lec) return;
+    var nombre = lec.nombre, filaDestino = lec.filaDestino;
+    var lote = !!(window.SubidaMasiva && window.SubidaMasiva.activo());
+    var enCola = lote && window.SubidaMasiva.enCola();
+
+    // Lote en cola: si ya hay demasiados esperando, no se acepta otro hasta que se publiquen
+    if (enCola && !window.SubidaMasiva.hayLugar()) { return; }
+
+    var btn = document.getElementById('btnGuardarProductoAdmin');
+    _adminGuardando = true;
+    if (btn) { btn.disabled = true; btn.textContent = enCola ? '⏳ Preparando…' : '⏳ Guardando…'; }
+    _statusAdmin(enCola ? 'Preparando el producto…' : 'Subiendo imagen y guardando en la hoja…', false);
+
+    try {
+        // Token fresco de Firebase — el servidor lo verifica antes de escribir
+        var idToken = (enCola && lec.modoPrecio !== 'revisar') ? null : await user.getIdToken(true);   // en cola, el token se pide al publicar
+        if (lec.modoPrecio === 'revisar') lec.cuerpo.listaPrecios = await _lpResolverParaGuardar(lec.rl, idToken, function (m) { _statusAdmin(m, false); });
+
+        // Lote con publicación en segundo plano: el producto pasa a la cola y se sigue con la siguiente imagen sin esperar al servidor
+        if (enCola) {
+            window.SubidaMasiva.encolar(lec.cuerpo, nombre);
+            _statusAdmin('', false);
+            await window.SubidaMasiva.alGuardar();
+            return;
+        }
+
+        var data = await _enviarProductoAdmin(lec.cuerpo, idToken);
 
         mostrarToast('✅ Producto agregado');
         // Aviso para otros módulos (zonas-imagen.js ancla el producto nuevo al recuadro desde el que se creó)
         document.dispatchEvent(new CustomEvent('productoAgregado', { detail: { nombre: nombre, fila: data.fila } }));
 
-        // Limpiar formulario
-        ['inputNombreProducto', 'inputTextoImagenProducto', 'inputDescripcionProducto', 'inputPrecioProducto', 'inputPrecioMayoreoProducto',
-         'inputStockProducto',
-         'inputAltoProducto', 'inputAnchoProducto', 'inputVideoYoutubeProducto', 'inputFilaProducto',
-         'inputPrecioOfertaProducto']
-            .forEach(function (id) {
-                var el = document.getElementById(id);
-                if (el) el.value = '';
-            });
-        ['inputEnOfertaProducto', 'inputMasVendidoProducto']
-            .forEach(function (id) {
-                var el = document.getElementById(id);
-                if (el) el.checked = false;
-            });
-        _lpCargar('add', 'precio', []);
-        _toggleZonaOfertaProducto();
-        document.querySelectorAll('.chk-etiqueta-principal-producto:checked').forEach(function (chk) {
-            chk.checked = false;
-        });
-        document.querySelectorAll('.chk-evento-producto:checked').forEach(function (chk) {
-            chk.checked = false;
-        });
-        var _inputEventoOtro = document.getElementById('inputEventoOtroProducto');
-        if (_inputEventoOtro) _inputEventoOtro.value = '';
-        var _chkMostrarTxt = document.getElementById('inputMostrarTextoImagenProducto');
-        if (_chkMostrarTxt) _chkMostrarTxt.checked = true;
-        _limpiarImagenesProducto();
-        _restablecerTextoImagenPlantilla();
-        _actualizarTextoSobreImagen();
+        // Lote sin cola: el módulo limpia el formulario y carga la siguiente imagen
+        if (lote) {
+            await window.SubidaMasiva.alGuardar(true);
+            return;
+        }
+
+        limpiarFormularioProducto();
         var _avisoPosicion = '';
         if (filaDestino !== '' && String(data.fila) !== String(filaDestino)) {
             _avisoPosicion = ' ⚠️ Pediste la posición ' + filaDestino + ' pero se guardó en la ' + data.fila +
@@ -7219,7 +7263,7 @@ async function guardarProductoAdmin() {
         _statusAdmin('❌ ' + (err.message || 'No se pudo guardar'), true);
     } finally {
         _adminGuardando = false;
-        if (btn) { btn.disabled = false; btn.textContent = '💾 Guardar producto'; }
+        if (btn) { btn.disabled = false; btn.textContent = _textoBtnGuardarProducto(); }
     }
 }
 

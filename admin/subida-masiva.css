@@ -1,0 +1,27 @@
+/* PROYECTO: Velas Kukúmita · Ruta: admin/subida-masiva.css · Barra «Un producto / Lote de productos» dentro de «Agregar producto». */
+.sl-caja { margin: 0 auto 14px; max-width: 860px; padding: 12px; border: 1.5px dashed #d4c5b8; border-radius: 12px; background: rgba(255,255,255,0.55); display: flex; flex-direction: column; gap: 10px; }
+.sl-elegir, .sl-panel, .sl-estado { display: flex; flex-direction: column; gap: 8px; }
+.sl-titulo { font-size: 13px; font-weight: 700; color: #5c4d43; }
+.sl-botones { display: flex; flex-wrap: wrap; gap: 8px; }
+.sl-btn { padding: 10px 14px; border: 1.5px solid #d4c5b8; border-radius: 10px; background: #fff; color: #362a22; font-size: 14px; font-weight: 600; cursor: pointer; font-family: inherit; }
+.sl-btn:hover:not(:disabled) { border-color: #362a22; }
+.sl-btn.sl-activo { background: #362a22; border-color: #362a22; color: #fff; cursor: default; opacity: 1; }
+.sl-btn.sl-peligro { color: #c0392b; }
+.sl-nota { margin: 0; font-size: 12px; color: #8c7565; }
+.sl-link { align-self: flex-start; padding: 0; border: 0; background: none; color: #8c7565; font-size: 12px; text-decoration: underline; cursor: pointer; font-family: inherit; }
+.sl-fila { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 15px; color: #362a22; }
+.sl-ok { font-size: 12px; color: #2e7d32; }
+.sl-pista { height: 8px; border-radius: 6px; background: #eadfd5; overflow: hidden; }
+.sl-barra { height: 100%; width: 0; background: #362a22; transition: width .3s; }
+.sl-archivo { font-size: 12px; color: #8c7565; word-break: break-all; }
+.sl-check { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; color: #5c4d43; }
+.sl-check input { margin-top: 2px; }
+.sl-estado { padding-top: 8px; border-top: 1px solid #e6dacd; font-size: 13px; color: #362a22; }
+.sl-aviso { font-size: 12px; color: #b9770e; }
+.sl-fallidos { font-size: 12px; color: #c0392b; word-break: break-word; }
+body.modo-oscuro .sl-caja { background: #2a2218; border-color: #4a3a2e; }
+body.modo-oscuro .sl-btn { background: #1e1812; color: #e0d5cc; border-color: #4a3a2e; }
+body.modo-oscuro .sl-btn.sl-activo { background: #8c7565; border-color: #8c7565; color: #fff; }
+body.modo-oscuro .sl-barra { background: #8c7565; }
+body.modo-oscuro .sl-pista { background: #3a3028; }
+body.modo-oscuro .sl-titulo, body.modo-oscuro .sl-fila, body.modo-oscuro .sl-check, body.modo-oscuro .sl-estado { color: #e0d5cc; }
