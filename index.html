@@ -42,7 +42,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;1,400;1,600;1,700&family=Playfair+Display:ital,wght@0,900;1,700;1,800;1,900&display=swap" rel="stylesheet">
 
     <!-- Estilos externos -->
-    <link rel="stylesheet" href="style.css?v=56">
+    <link rel="stylesheet" href="style.css?v=57">
     <link rel="stylesheet" href="admin/subida-masiva.css?v=1">
     <link rel="stylesheet" href="modulos/mesas.css?v=5">
 
@@ -1029,6 +1029,8 @@
 
     <!-- ===== IMAGEN DE PERFIL DE LA PÁGINA ===== -->
     <div style="display:flex; flex-direction:column; justify-content:center; align-items:center; gap:18px; padding:28px 16px; background:transparent; border-bottom:1px solid rgba(140,117,101,0.18);">
+        <!-- Botón del curso (modulos/curso.js): mismo estilo que «Compartir QR» -->
+        <button type="button" class="btn-compartir-pagina" onclick="abrirCurso()">Curso de velas</button>
         <div style="position:relative;">
             <div id="imgPerfilBtn"
                  onclick="event.stopPropagation(); toggleSubmenuPerfil('imagen')"
@@ -2234,7 +2236,7 @@
 </div>
 
     <!-- JavaScript externo -->
-    <script src="config.js?v=1"></script>
+    <script src="config.js?v=2"></script>
     <script src="app.js?v=44"></script>
 <script src="admin/admin-producto-ui.js?v=2"></script>
 <script src="admin/subida-masiva.js?v=1"></script>
@@ -2244,6 +2246,7 @@
 <script src="admin/sin-precio.js?v=1"></script>
 <script src="modulos/zonas-imagen.js?v=5"></script>
 <script src="modulos/config-sitio.js?v=1"></script>
+<script src="modulos/curso.js?v=1"></script>
 <script src="admin/cuadricula.js?v=7"></script>
 <script src="modulos/mesas.js?v=10"></script>
 <script src="modulos/festividades.js?v=2"></script>

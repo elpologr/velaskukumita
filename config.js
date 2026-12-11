@@ -50,4 +50,13 @@ const CONFIG = {
     "velaskuku@gmail.com",
     "dulceprincesa086@gmail.com",
   ],
+
+  // Curso de Velas de Semilla (modulos/curso.js). Estos textos son solo de RESPALDO: los que manda son los de la
+  // pestaña «Configuración» de la hoja privada «Clientes Curso Velas» (nombre, precio, formas de pago, video…).
+  // El video y la lista de compradores NO están aquí: viven en esa hoja, así nadie puede verlos en el código de la página.
+  CURSO: {
+    NOMBRE: "Curso de Velas de Semilla",
+    PRECIO: "$10",                       // texto que se muestra (agrégale la moneda si quieres, ej. "$10 USD")
+    FORMAS_DE_PAGO: "transferencia o PayPal",   // aparece en el aviso de «cómo pagar»
+  },
 };
