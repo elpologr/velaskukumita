@@ -26,7 +26,7 @@
   }
   var abierto = false;
   var consultando = false;
-  var VERSION = 'v10';          // versión de esta página (se muestra al pie, junto a la del servidor)
+  var VERSION = 'v11';          // versión de esta página (se muestra al pie, junto a la del servidor)
   var _modoAdmin = false;      // solo administradores: «entrar como administrador» (sin código). Por defecto SIEMPRE falso.
   var _adminReal = false;      // el servidor confirmó que esta cuenta es administradora
   var _verServidor = '';       // versión del Apps Script que contestó
@@ -85,6 +85,7 @@
     '.curso-salir{display:none;position:absolute;top:10px;left:10px;z-index:6;border:none;border-radius:999px;background:rgba(0,0,0,.55);color:#fff;font-size:.85rem;font-weight:700;padding:8px 14px;cursor:pointer;font-family:inherit}' +
     '.curso-video.pc .curso-salir{display:block}' +
     '.curso-vista{background:#fff6d6;border:1px solid #f2cf5b;border-radius:10px;padding:8px 12px;font-size:.82rem;color:#5a4300;margin:0 auto 12px;max-width:900px}' +
+    '.curso-aviso{max-width:900px;margin:0 auto 12px;text-align:center;font-size:.95rem;font-weight:600;color:#8a6a1f;line-height:1.4}' +
     '.curso-vista a{color:#5a4300;font-weight:700}' +
     '.curso-texto{text-align:left;max-width:900px;margin:18px auto 0;color:#3F2C25;font-size:1rem;line-height:1.65;word-break:break-word}' +
     '.curso-texto p{margin:0 0 12px}.curso-texto ul{margin:0 0 12px;padding-left:22px}.curso-texto li{margin:0 0 4px}' +
@@ -222,7 +223,7 @@
     _ed = null;
     var marca = esc(d.email);
     // El video va arriba, grande. NO se carga hasta que la persona toca ▶ (así un toque suelto no lo inicia solo).
-    pinta(bannerVista() + '<div class="curso-video-marco"><div class="curso-video" id="cursoVideoCaja">' +
+    pinta(bannerVista() + '<p class="curso-aviso">Pronto esta zona será mejorada y podrás ver o comprar más cursos.</p>' + '<div class="curso-video-marco"><div class="curso-video" id="cursoVideoCaja">' +
       '<div class="curso-portada" id="cursoPortada"><button type="button" class="curso-play" id="cursoPlay" disabled aria-label="Ver el curso">▶</button><span>Toca para ver el curso</span></div>' +
       '<button type="button" class="curso-salir" id="cursoSalirPC">✕ Salir de pantalla completa</button></div>' +
       '<div style="text-align:right;margin-top:8px"><button type="button" class="curso-btn curso-btn-claro" id="cursoPC" style="padding:7px 16px;font-size:.82rem;margin:0">⛶ Pantalla completa (horizontal)</button></div></div>' +
