@@ -26,7 +26,7 @@
   }
   var abierto = false;
   var consultando = false;
-  var VERSION = 'v9';          // versión de esta página (se muestra al pie, junto a la del servidor)
+  var VERSION = 'v10';          // versión de esta página (se muestra al pie, junto a la del servidor)
   var _modoAdmin = false;      // solo administradores: «entrar como administrador» (sin código). Por defecto SIEMPRE falso.
   var _adminReal = false;      // el servidor confirmó que esta cuenta es administradora
   var _verServidor = '';       // versión del Apps Script que contestó
@@ -88,6 +88,8 @@
     '.curso-vista a{color:#5a4300;font-weight:700}' +
     '.curso-texto{text-align:left;max-width:900px;margin:18px auto 0;color:#3F2C25;font-size:1rem;line-height:1.65;word-break:break-word}' +
     '.curso-texto p{margin:0 0 12px}.curso-texto ul{margin:0 0 12px;padding-left:22px}.curso-texto li{margin:0 0 4px}' +
+    '.curso-texto .curso-grande{font-size:3rem;font-weight:700;text-align:center;line-height:1.15;margin:34px 0 18px;color:#3F2C25}' +
+    '.curso-ed-prev{margin-top:10px;padding:10px 12px;border:1px dashed #c9b8a8;border-radius:10px;background:#fffdf8}.curso-ed-prev .curso-grande{font-size:3rem;font-weight:700;text-align:center;line-height:1.15;margin:10px 0;color:#3F2C25;word-break:break-word}' +
     '.curso-galeria{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;max-width:900px;margin:18px auto 0}' +
     '.curso-fig{margin:0;text-align:center}' +
     '.curso-fig img{width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:12px;background:#f1ede4;cursor:zoom-in;display:block}' +
@@ -280,14 +282,18 @@
 
   // ── Texto de explicación e imágenes de materiales (debajo del video) ──
   // Formato sencillo: línea en blanco = párrafo nuevo · «- » al inicio = viñeta · **texto** = negrita
+  // Título grande: una línea escrita como  *textogrande: Zona de Materiales*  (el asterisco de cierre es opcional)
+  var GRANDE_RE = /^\s*\*(?!\*)\s*textogrande\s*:\s*(.+?)\s*\*?\s*$/i;
   function fmt(t) {
     var lineas = String(t || '').replace(/\r/g, '').split('\n'), out = '', lista = false, parr = [];
     function inline(s) { return esc(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>'); }
     function cierraP() { if (parr.length) { out += '<p>' + parr.join('<br>') + '</p>'; parr = []; } }
     function cierraL() { if (lista) { out += '</ul>'; lista = false; } }
     lineas.forEach(function (l) {
-      var m = l.match(/^\s*[-•]\s+(.*)$/);
-      if (m) { cierraP(); if (!lista) { out += '<ul>'; lista = true; } out += '<li>' + inline(m[1]) + '</li>'; }
+      var g = l.match(GRANDE_RE);
+      var m = g ? null : l.match(/^\s*[-•]\s+(.*)$/);
+      if (g) { cierraP(); cierraL(); out += '<h2 class="curso-grande">' + inline(g[1]) + '</h2>'; }
+      else if (m) { cierraP(); if (!lista) { out += '<ul>'; lista = true; } out += '<li>' + inline(m[1]) + '</li>'; }
       else if (!l.trim()) { cierraP(); cierraL(); }
       else { cierraL(); parr.push(inline(l)); }
     });
@@ -331,7 +337,9 @@
     cx.innerHTML = '<div class="curso-editor">' +
       '<label for="cursoEdTexto">Explicación para quienes compran el curso</label>' +
       '<textarea id="cursoEdTexto" rows="10" maxlength="8000" placeholder="Escribe aquí las instrucciones, la lista de materiales, consejos…"></textarea>' +
-      '<p class="curso-nota" style="text-align:left">Para hacer una lista, empieza cada línea con «- ». Para <b>negrita</b>, escribe **así**. Deja una línea en blanco para separar párrafos.</p>' +
+      '<p class="curso-nota" style="text-align:left">Para hacer una lista, empieza cada línea con «- ». Para <b>negrita</b>, escribe **así**. Deja una línea en blanco para separar párrafos. Para un título grande y centrado, escribe una línea así: *textogrande: Zona de Materiales*</p>' +
+      '<button type=\"button\" class=\"curso-btn curso-btn-claro\" id=\"cursoEdGrandes\" style=\"padding:7px 16px;font-size:.82rem;margin:6px 0 0\">🔎 Detectar textos con asterisco para agrandar</button>' +
+      '<div id=\"cursoEdPrev\"></div>' +
       '<label style="margin-top:14px">Imágenes de los materiales</label><div id="cursoEdImgs"></div>' +
       '<input type="file" id="cursoEdArchivo" accept="image/*" multiple style="display:none">' +
       '<button type="button" class="curso-btn curso-btn-claro" id="cursoEdAgregar">➕ Agregar imágenes</button>' +
@@ -345,6 +353,29 @@
     arch.onchange = function () { var fs = Array.prototype.slice.call(arch.files || []); arch.value = ''; if (fs.length) subirImagenes(fs); };
     document.getElementById('cursoEdCancelar').onclick = function () { _ed = null; pintarExtra(); };
     document.getElementById('cursoEdGuardar').onclick = guardarEditor;
+    document.getElementById('cursoEdGrandes').onclick = detectarGrandes;
+  }
+  // Busca las líneas *textogrande: ...*, las deja bien escritas y muestra cómo se verán (grandes y centradas)
+  function detectarGrandes() {
+    var ta = document.getElementById('cursoEdTexto'), pv = document.getElementById('cursoEdPrev');
+    if (!ta || !pv) return;
+    var n = 0, arregladas = 0, titulos = [];
+    var nuevas = ta.value.replace(/\r/g, '').split('\n').map(function (l) {
+      var g = l.match(GRANDE_RE);
+      if (!g) return l;
+      n++; titulos.push(g[1]);
+      var ok = '*textogrande: ' + g[1] + '*';
+      if (ok !== l.trim()) arregladas++;
+      return ok;
+    });
+    if (!n) {
+      pv.innerHTML = '<div class="curso-ed-prev"><p class="curso-nota" style="margin:0;text-align:left">No encontré ningún texto grande. Escríbelo en su propia línea, así: <b>*textogrande: Zona de Materiales*</b></p></div>';
+      return;
+    }
+    ta.value = nuevas.join('\n');
+    pv.innerHTML = '<div class="curso-ed-prev"><p class="curso-nota" style="margin:0 0 4px;text-align:left">Se detectaron <b>' + n + '</b> texto(s) grande(s)' +
+      (arregladas ? ' (acomodé ' + arregladas + ' que tenían espacios o les faltaba el asterisco de cierre)' : '') +
+      '. Así se verán al guardar:</p>' + titulos.map(function (t) { return '<h2 class="curso-grande">' + esc(t) + '</h2>'; }).join('') + '</div>';
   }
   function pintarEdImgs() {
     var c = document.getElementById('cursoEdImgs');
