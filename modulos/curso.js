@@ -26,7 +26,7 @@
   }
   var abierto = false;
   var consultando = false;
-  var VERSION = 'v8';          // versión de esta página (se muestra al pie, junto a la del servidor)
+  var VERSION = 'v9';          // versión de esta página (se muestra al pie, junto a la del servidor)
   var _modoAdmin = false;      // solo administradores: «entrar como administrador» (sin código). Por defecto SIEMPRE falso.
   var _adminReal = false;      // el servidor confirmó que esta cuenta es administradora
   var _verServidor = '';       // versión del Apps Script que contestó
@@ -215,7 +215,7 @@
   function pantallaVideo(d) {
     var src = urlVideo(d.video);
     if (!src) { pantallaError('El video del curso aún no está disponible. Escríbenos por WhatsApp.'); return; }
-    _esAdmin = !!d.esAdmin && !!d.modoAdmin;
+    _esAdmin = !!d.esAdmin;   // el botón Editar lo ve toda cuenta administradora (con o sin modo administrador); el servidor vuelve a verificar al guardar
     _contenido = d.contenido || { texto: '', imagenes: [] };
     _ed = null;
     var marca = esc(d.email);
