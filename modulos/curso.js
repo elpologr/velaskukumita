@@ -25,6 +25,7 @@
   }
   var abierto = false;
   var consultando = false;
+  var codigoURL = '';   // código que llegó en el link (?curso=CODIGO); se deja escrito en la casilla
 
   // La sesión de Firebase (const auth de app.js); si aún no existe, devuelve null en vez de fallar
   function getAuth() { try { return (typeof auth !== 'undefined') ? auth : null; } catch (e) { return null; } }
@@ -47,6 +48,9 @@
     '.curso-nota{font-size:.78rem;color:#8c7565;margin:12px 0 0;line-height:1.5}' +
     '.curso-correo{font-weight:700;color:#3F2C25;word-break:break-all}' +
     '.curso-error{color:#a33;font-size:.88rem;margin:10px 0 0}' +
+    '.curso-input{width:100%;max-width:280px;box-sizing:border-box;border:2px solid #e0d5cc;border-radius:12px;padding:10px 12px;font-size:1rem;font-family:inherit;text-align:center;letter-spacing:1px;text-transform:uppercase;color:#3F2C25;margin:0 0 6px;outline:none}' +
+    '.curso-input:focus{border-color:#d6aa28}' +
+    '.curso-codigo{margin-top:16px;padding-top:14px;border-top:1px solid #f1ede4}' +
     '.curso-spinner{width:34px;height:34px;border:4px solid #f1ede4;border-top-color:#d6aa28;border-radius:50%;margin:18px auto;animation:cursoGira .9s linear infinite}' +
     '@keyframes cursoGira{to{transform:rotate(360deg)}}' +
     '.curso-video{position:relative;width:100%;aspect-ratio:16/9;background:#000;border-radius:12px;overflow:hidden}' +
@@ -95,11 +99,18 @@
     pinta('<div class="curso-titulo">🕯️ ' + esc(NOMBRE) + '</div>' +
       (PRECIO ? '<div class="curso-precio">' + esc(PRECIO) + '</div>' : '') +
       '<p class="curso-sub">Todavía no tienes acceso con <span class="curso-correo">' + esc(email) + '</span>.<br><br>' +
-      'Para comprarlo, escríbenos por WhatsApp: te damos los datos de pago (' + esc(PAGO) + ') y, en cuanto lo recibamos, activamos este correo para que veas el curso completo cuando quieras.</p>' +
-      '<a class="curso-btn curso-btn-wa" href="' + esc(wa) + '" target="_blank" rel="noopener">💬 Comprar por WhatsApp</a><br>' +
-      '<button type="button" class="curso-btn curso-btn-claro" id="cursoReintentar">Ya pagué, volver a revisar</button>' +
+      'Para comprarlo, escríbenos por WhatsApp: te damos los datos de pago (' + esc(PAGO) + ') y, en cuanto lo recibamos, te enviamos un código para activar tu acceso al instante.</p>' +
+      '<a class="curso-btn curso-btn-wa" href="' + esc(wa) + '" target="_blank" rel="noopener">💬 Comprar por WhatsApp</a>' +
+      '<div class="curso-codigo"><p class="curso-sub" style="margin-bottom:8px"><b>¿Ya pagaste?</b> Escribe aquí tu código de acceso:</p>' +
+      '<input type="text" class="curso-input" id="cursoCodigo" placeholder="VELA-XXXX-XXXX" maxlength="30" autocomplete="off" autocapitalize="characters" spellcheck="false" value="' + esc(codigoURL) + '"><br>' +
+      '<button type="button" class="curso-btn curso-btn-dorado" id="cursoBtnCanjear">Activar mi acceso</button>' +
+      '<div class="curso-error" id="cursoMsgCodigo" style="min-height:1em"></div>' +
+      '<p class="curso-nota" style="margin-top:6px">El acceso quedará ligado a este correo y el código solo funciona una vez.</p></div>' +
+      '<button type="button" class="curso-btn curso-btn-claro" id="cursoReintentar" style="margin-top:10px">Ya me activaron, volver a revisar</button>' +
       '<p class="curso-nota">¿Pagaste con otro correo? Escríbenos y lo cambiamos. · <a href="#" id="cursoOtraCuenta" style="color:#8c7565">Usar otra cuenta de Google</a></p>');
     document.getElementById('cursoReintentar').onclick = verificar;
+    document.getElementById('cursoBtnCanjear').onclick = canjear;
+    document.getElementById('cursoCodigo').addEventListener('keydown', function (e) { if (e.key === 'Enter') canjear(); });
     document.getElementById('cursoOtraCuenta').onclick = function (e) {
       e.preventDefault();
       var a = getAuth(); if (a) a.signOut().then(function () { pantallaLogin(); });
@@ -193,6 +204,45 @@
     }
   }
 
+  // ── Canje del código de compra ──
+  async function canjear() {
+    if (consultando) return;
+    var inp = document.getElementById('cursoCodigo');
+    var msg = document.getElementById('cursoMsgCodigo');
+    var btn = document.getElementById('cursoBtnCanjear');
+    var codigo = inp ? inp.value.trim() : '';
+    if (!codigo) { if (msg) msg.textContent = 'Escribe tu código de acceso.'; return; }
+    var a = getAuth();
+    var user = a ? a.currentUser : null;
+    if (!user) { pantallaLogin(); return; }
+    consultando = true;
+    if (btn) { btn.disabled = true; btn.textContent = 'Activando…'; }
+    if (msg) msg.textContent = '';
+    try {
+      var token = await user.getIdToken(true);
+      var resp = await fetch(CONFIG.APPS_SCRIPT_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ accion: 'cursocanjear', idToken: token, codigo: codigo })
+      });
+      var d = await resp.json();
+      if (!d.ok) {
+        if (msg) msg.textContent = d.error || 'No se pudo activar el código.';
+        if (btn) { btn.disabled = false; btn.textContent = 'Activar mi acceso'; }
+        return;
+      }
+      codigoURL = '';
+      aplicarConfig(d.config);
+      if (d.acceso) pantallaVideo(d); else pantallaSinAcceso(d.email || user.email || '');
+    } catch (e) {
+      console.warn('[Curso]', e);
+      if (msg) msg.textContent = 'No se pudo conectar. Revisa tu internet e intenta de nuevo.';
+      if (btn) { btn.disabled = false; btn.textContent = 'Activar mi acceso'; }
+    } finally {
+      consultando = false;
+    }
+  }
+
   // ── API pública (la usa el botón del index.html) ──
   function abrirCurso() {
     abierto = true;
@@ -219,4 +269,18 @@
     });
   }
   enlazarSesion();
+
+  // Link con código: velaskukumita.com/?curso=VELA-XXXX-XXXX abre el curso con el código ya escrito.
+  // (Se quita de la barra de direcciones para que no se quede en el historial; el código sirve una sola vez.)
+  try {
+    var qs = new URLSearchParams(window.location.search);
+    var cp = qs.get('curso');
+    if (cp) {
+      codigoURL = cp.slice(0, 30);
+      qs.delete('curso');
+      var resto = qs.toString();
+      window.history.replaceState(null, '', window.location.pathname + (resto ? '?' + resto : '') + window.location.hash);
+      setTimeout(abrirCurso, 900);
+    }
+  } catch (e) { /* si algo falla, el botón normal sigue funcionando */ }
 })();
