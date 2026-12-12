@@ -55,6 +55,10 @@
     '@keyframes cursoGira{to{transform:rotate(360deg)}}' +
     '.curso-video{position:relative;width:100%;aspect-ratio:16/9;background:#000;border-radius:12px;overflow:hidden}' +
     '.curso-video iframe{position:absolute;inset:0;width:100%;height:100%;border:0}' +
+    '.curso-portada{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:linear-gradient(135deg,#3F2C25,#5c4d43);color:#fbe9a0;font-weight:700;font-size:.95rem}' +
+    '.curso-play{width:76px;height:76px;border-radius:50%;border:none;background:linear-gradient(135deg,#fbe9a0,#f2cf5b 50%,#f7dc7a);color:#5a4300;font-size:30px;padding:0 0 0 5px;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.4);transition:opacity .3s,transform .15s}' +
+    '.curso-play:active{transform:scale(.95)}' +
+    '.curso-play:disabled{opacity:.45;cursor:default}' +
     // Marca de agua: el correo de quien está viendo, muy suave, recorriendo el video
     '.curso-marca{position:absolute;left:0;top:0;z-index:2147483000;pointer-events:none;user-select:none;color:rgba(255,255,255,.30);font-size:clamp(11px,1.7vw,16px);font-weight:700;text-shadow:0 0 3px rgba(0,0,0,.55),0 0 1px rgba(0,0,0,.8);white-space:nowrap;animation:cursoMarca 38s linear infinite}' +
     '.curso-marca.m2{animation-duration:47s;animation-delay:-19s}' +
@@ -130,11 +134,27 @@
     var src = urlVideo(d.video);
     if (!src) { pantallaError('El video del curso aún no está disponible. Escríbenos por WhatsApp.'); return; }
     var marca = esc(d.email);
+    // El video NO se carga hasta que la persona toca ▶ (así un toque suelto mientras abre la ventana no lo inicia solo)
     pinta('<div class="curso-titulo" style="font-size:1.2rem;margin-bottom:12px">🕯️ ' + esc(NOMBRE) + '</div>' +
-      '<div class="curso-video"><iframe src="' + esc(src) + '" title="' + esc(NOMBRE) + '" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>' +
+      '<div class="curso-video" id="cursoVideoCaja">' +
+      '<div class="curso-portada" id="cursoPortada"><button type="button" class="curso-play" id="cursoPlay" disabled aria-label="Ver el curso">▶</button><span>Toca para ver el curso</span></div>' +
       '</div>' +
       '<p class="curso-nota">Este curso es personal y está asociado a <span class="curso-correo">' + marca + '</span>. Por favor no lo compartas.</p>', true);
     ponerMarcas(d.email);
+    var btnPlay = document.getElementById('cursoPlay');
+    setTimeout(function () { if (btnPlay) btnPlay.disabled = false; }, 900);   // breve pausa: absorbe toques dobles al abrir
+    btnPlay.onclick = function () {
+      var caja = document.getElementById('cursoVideoCaja');
+      if (!caja || btnPlay.disabled) return;
+      var f = document.createElement('iframe');
+      f.src = src + (src.indexOf('?') > -1 ? '&' : '?') + 'autoplay=1';   // autoplay solo porque la persona tocó ▶
+      f.title = NOMBRE;
+      f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+      f.allowFullscreen = true;
+      f.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+      caja.insertBefore(f, caja.firstChild);
+      var por = document.getElementById('cursoPortada'); if (por) por.remove();
+    };
   }
 
   // Marca de agua con el correo de quien ve el video: 3 copias moviéndose a distinto ritmo.
