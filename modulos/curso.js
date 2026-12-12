@@ -103,13 +103,13 @@
     pinta('<div class="curso-titulo">🕯️ ' + esc(NOMBRE) + '</div>' +
       (PRECIO ? '<div class="curso-precio">' + esc(PRECIO) + '</div>' : '') +
       '<p class="curso-sub">Todavía no tienes acceso con <span class="curso-correo">' + esc(email) + '</span>.<br><br>' +
-      'Para comprarlo, escríbenos por WhatsApp: te damos los datos de pago (' + esc(PAGO) + ') y, en cuanto lo recibamos, te enviamos un código para activar tu acceso al instante.</p>' +
+      'Para comprarlo, escríbenos por WhatsApp: te damos los datos de pago (' + esc(PAGO) + ') y, en cuanto lo recibamos, te enviamos un código de un solo uso para activar tu acceso al instante.</p>' +
       '<a class="curso-btn curso-btn-wa" href="' + esc(wa) + '" target="_blank" rel="noopener">💬 Comprar por WhatsApp</a>' +
       '<div class="curso-codigo"><p class="curso-sub" style="margin-bottom:8px"><b>¿Ya pagaste?</b> Escribe aquí tu código de acceso:</p>' +
       '<input type="text" class="curso-input" id="cursoCodigo" placeholder="VELA-XXXX-XXXX" maxlength="30" autocomplete="off" autocapitalize="characters" spellcheck="false" value="' + esc(codigoURL) + '"><br>' +
       '<button type="button" class="curso-btn curso-btn-dorado" id="cursoBtnCanjear">Activar mi acceso</button>' +
       '<div class="curso-error" id="cursoMsgCodigo" style="min-height:1em"></div>' +
-      '<p class="curso-nota" style="margin-top:6px">El acceso quedará ligado a este correo y el código solo funciona una vez.</p></div>' +
+      '<p class="curso-nota" style="margin-top:6px">El código solo funciona <b>una vez</b> y el acceso queda ligado a este correo para siempre. Al activarlo aceptas las condiciones del curso (las encuentras en el Aviso de privacidad, dentro del menú ☰ del sitio).</p></div>' +
       '<button type="button" class="curso-btn curso-btn-claro" id="cursoReintentar" style="margin-top:10px">Ya me activaron, volver a revisar</button>' +
       '<p class="curso-nota">¿Pagaste con otro correo? Escríbenos y lo cambiamos. · <a href="#" id="cursoOtraCuenta" style="color:#8c7565">Usar otra cuenta de Google</a></p>');
     document.getElementById('cursoReintentar').onclick = verificar;
@@ -269,6 +269,13 @@
     ov.classList.add('abierto');
     verificar();
   }
+  // Botón «Curso de velas» de la página: lleva directo al WhatsApp de quien vende el curso.
+  // (La ventana de inicio de sesión y código solo se abre desde el link que se manda al comprador, o desde «¿Ya compraste?».)
+  function comprarCurso() {
+    var num = C.WHATSAPP || (typeof CONFIG !== 'undefined' && CONFIG.WHATSAPP) || '';
+    var msg = (C.MENSAJE_WHATSAPP || 'Hola, me interesa comprar el {curso}. ¿Me puedes dar los datos de pago?').replace(/\{curso\}/g, NOMBRE);
+    window.open('https://wa.me/' + num + '?text=' + encodeURIComponent(msg), '_blank', 'noopener');
+  }
   function cerrarCurso() {
     abierto = false;
     ov.classList.remove('abierto');
@@ -276,6 +283,7 @@
     document.getElementById('cursoContenido').innerHTML = '';   // al cerrar se quita el video (se detiene la reproducción)
   }
   window.abrirCurso = abrirCurso;
+  window.comprarCurso = comprarCurso;
   window.cerrarCurso = cerrarCurso;
 
   // Si la persona inicia sesión con la ventana abierta, se revisa solo

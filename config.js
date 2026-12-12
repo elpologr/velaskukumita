@@ -58,5 +58,10 @@ const CONFIG = {
     NOMBRE: "Curso de Velas de Semilla",
     PRECIO: "$10",                       // texto que se muestra (agrégale la moneda si quieres, ej. "$10 USD")
     FORMAS_DE_PAGO: "transferencia o PayPal",   // aparece en el aviso de «cómo pagar»
+    // WhatsApp de quien VENDE el curso (mismo formato que CONFIG.WHATSAPP: sin «+» ni espacios, con 52 al inicio).
+    // Si lo dejas vacío (""), el botón «Curso de velas» escribe al WhatsApp del negocio (CONFIG.WHATSAPP).
+    WHATSAPP: "",
+    // Mensaje que se escribe solo al tocar «Curso de velas». {curso} se cambia por el nombre del curso.
+    MENSAJE_WHATSAPP: "Hola, me interesa comprar el {curso}. ¿Me puedes dar los datos de pago?",
   },
 };
