@@ -26,7 +26,7 @@
   }
   var abierto = false;
   var consultando = false;
-  var VERSION = 'v11';          // versión de esta página (se muestra al pie, junto a la del servidor)
+  var VERSION = 'v12';          // versión de esta página (se muestra al pie, junto a la del servidor)
   var _modoAdmin = false;      // solo administradores: «entrar como administrador» (sin código). Por defecto SIEMPRE falso.
   var _adminReal = false;      // el servidor confirmó que esta cuenta es administradora
   var _verServidor = '';       // versión del Apps Script que contestó
@@ -89,8 +89,8 @@
     '.curso-vista a{color:#5a4300;font-weight:700}' +
     '.curso-texto{text-align:left;max-width:900px;margin:18px auto 0;color:#3F2C25;font-size:1rem;line-height:1.65;word-break:break-word}' +
     '.curso-texto p{margin:0 0 12px}.curso-texto ul{margin:0 0 12px;padding-left:22px}.curso-texto li{margin:0 0 4px}' +
-    '.curso-texto .curso-grande{font-size:3rem;font-weight:700;text-align:center;line-height:1.15;margin:34px 0 18px;color:#3F2C25}' +
-    '.curso-ed-prev{margin-top:10px;padding:10px 12px;border:1px dashed #c9b8a8;border-radius:10px;background:#fffdf8}.curso-ed-prev .curso-grande{font-size:3rem;font-weight:700;text-align:center;line-height:1.15;margin:10px 0;color:#3F2C25;word-break:break-word}' +
+    '.curso-texto .curso-grande{font-size:clamp(1.5rem,8vw,3rem);font-weight:700;text-align:center;line-height:1.15;margin:34px 0 18px;color:#3F2C25;word-break:normal;overflow-wrap:normal;hyphens:none;text-wrap:balance}' +
+    '.curso-ed-prev{margin-top:10px;padding:10px 12px;border:1px dashed #c9b8a8;border-radius:10px;background:#fffdf8}.curso-ed-prev .curso-grande{font-size:clamp(1.5rem,8vw,3rem);font-weight:700;text-align:center;line-height:1.15;margin:10px 0;color:#3F2C25;word-break:normal;overflow-wrap:normal;hyphens:none;text-wrap:balance}' +
     '.curso-galeria{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;max-width:900px;margin:18px auto 0}' +
     '.curso-fig{margin:0;text-align:center}' +
     '.curso-fig img{width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:12px;background:#f1ede4;cursor:zoom-in;display:block}' +
