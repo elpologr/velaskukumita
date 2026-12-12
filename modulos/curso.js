@@ -30,6 +30,19 @@
   var _modoAdmin = false;      // solo administradores: «entrar como administrador» (sin código). Por defecto SIEMPRE falso.
   var _adminReal = false;      // el servidor confirmó que esta cuenta es administradora
   var _verServidor = '';       // versión del Apps Script que contestó
+  var _authListo = false, _esperando = [];   // Firebase tarda un instante en recordar la sesión al abrir la página
+
+  // Espera (máx. 3.5 s) a que Firebase termine de revisar si ya hay una sesión iniciada en la página principal
+  function esperarSesion() {
+    return new Promise(function (res) {
+      var a = getAuth();
+      if (_authListo || !a) return res(a ? a.currentUser : null);
+      var hecho = false;
+      function fin() { if (hecho) return; hecho = true; res(a.currentUser); }
+      _esperando.push(fin);
+      setTimeout(fin, 3500);
+    });
+  }
   var enMenu = false;   // true mientras se ve el menú de dos botones (así un cambio de sesión no lo salta)
   var codigoURL = '';   // código que llegó en el link (?curso=CODIGO); se deja escrito en la casilla
 
@@ -459,6 +472,11 @@
     if (consultando) return;
     var a = getAuth();
     var user = a ? a.currentUser : null;
+    if (!user && !_authListo) {
+      consultando = true; pantallaCargando('Revisando tu sesión…');
+      user = await esperarSesion();
+      consultando = false;
+    }
     if (!user) { pantallaLogin(); return; }
     consultando = true;
     pantallaCargando();
@@ -570,7 +588,7 @@
     if (!a || !a.onAuthStateChanged) { return setTimeout(enlazarSesion, 300); }
     var primera = true;
     a.onAuthStateChanged(function (user) {
-      if (primera) { primera = false; return; }       // la primera llamada es solo el estado inicial
+      if (primera) { primera = false; _authListo = true; _esperando.splice(0).forEach(function (f) { f(); }); return; }   // la primera llamada es solo el estado inicial
       if (abierto && !enMenu) { if (user) verificar(); else pantallaLogin(); }
     });
   }
