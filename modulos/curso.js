@@ -26,6 +26,10 @@
   }
   var abierto = false;
   var consultando = false;
+  var VERSION = 'v8';          // versión de esta página (se muestra al pie, junto a la del servidor)
+  var _modoAdmin = false;      // solo administradores: «entrar como administrador» (sin código). Por defecto SIEMPRE falso.
+  var _adminReal = false;      // el servidor confirmó que esta cuenta es administradora
+  var _verServidor = '';       // versión del Apps Script que contestó
   var enMenu = false;   // true mientras se ve el menú de dos botones (así un cambio de sesión no lo salta)
   var codigoURL = '';   // código que llegó en el link (?curso=CODIGO); se deja escrito en la casilla
 
@@ -67,6 +71,8 @@
     '.curso-video.pc{position:fixed;inset:0;z-index:100000;width:100vw;height:100vh;height:100dvh;border-radius:0;aspect-ratio:auto}' +
     '.curso-salir{display:none;position:absolute;top:10px;left:10px;z-index:6;border:none;border-radius:999px;background:rgba(0,0,0,.55);color:#fff;font-size:.85rem;font-weight:700;padding:8px 14px;cursor:pointer;font-family:inherit}' +
     '.curso-video.pc .curso-salir{display:block}' +
+    '.curso-vista{background:#fff6d6;border:1px solid #f2cf5b;border-radius:10px;padding:8px 12px;font-size:.82rem;color:#5a4300;margin:0 auto 12px;max-width:900px}' +
+    '.curso-vista a{color:#5a4300;font-weight:700}' +
     '.curso-texto{text-align:left;max-width:900px;margin:18px auto 0;color:#3F2C25;font-size:1rem;line-height:1.65;word-break:break-word}' +
     '.curso-texto p{margin:0 0 12px}.curso-texto ul{margin:0 0 12px;padding-left:22px}.curso-texto li{margin:0 0 4px}' +
     '.curso-galeria{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;max-width:900px;margin:18px auto 0}' +
@@ -146,22 +152,23 @@
   }
   function pantallaSinAcceso(email) {
     var msg = MSG_WA.replace(/\{curso\}/g, NOMBRE).replace(/\{correo\}/g, email);
-    var wa = 'https://wa.me/' + ((typeof CONFIG !== 'undefined' && CONFIG.WHATSAPP) || '') + '?text=' + encodeURIComponent(msg);
+    var num = C.WHATSAPP || (typeof CONFIG !== 'undefined' && CONFIG.WHATSAPP) || '';
+    var wa = 'https://wa.me/' + num + '?text=' + encodeURIComponent(msg);
     pinta('<div class="curso-titulo">🕯️ ' + esc(NOMBRE) + '</div>' +
-      (PRECIO ? '<div class="curso-precio">' + esc(PRECIO) + '</div>' : '') +
-      '<p class="curso-sub">Todavía no tienes acceso con <span class="curso-correo">' + esc(email) + '</span>.<br><br>' +
-      'Para comprarlo, escríbenos por WhatsApp: te damos los datos de pago (' + esc(PAGO) + ') y, en cuanto lo recibamos, te enviamos un código de un solo uso para activar tu acceso al instante.</p>' +
-      '<a class="curso-btn curso-btn-wa" href="' + esc(wa) + '" target="_blank" rel="noopener">💬 Comprar por WhatsApp</a>' +
-      '<div class="curso-codigo"><p class="curso-sub" style="margin-bottom:8px"><b>¿Ya pagaste?</b> Escribe aquí tu código de acceso:</p>' +
+      '<p class="curso-sub">Iniciaste sesión con <span class="curso-correo">' + esc(email) + '</span>.<br>Para activar tu acceso al curso, escribe aquí el código que te enviamos:</p>' +
       '<input type="text" class="curso-input" id="cursoCodigo" placeholder="VELA-XXXX-XXXX" maxlength="30" autocomplete="off" autocapitalize="characters" spellcheck="false" value="' + esc(codigoURL) + '"><br>' +
       '<button type="button" class="curso-btn curso-btn-dorado" id="cursoBtnCanjear">Activar mi acceso</button>' +
       '<div class="curso-error" id="cursoMsgCodigo" style="min-height:1em"></div>' +
-      '<p class="curso-nota" style="margin-top:6px">El código solo funciona <b>una vez</b> y el acceso queda ligado a este correo para siempre. Al activarlo aceptas las condiciones del curso (las encuentras en el Aviso de privacidad, dentro del menú ☰ del sitio).</p></div>' +
-      '<button type="button" class="curso-btn curso-btn-claro" id="cursoReintentar" style="margin-top:10px">Ya me activaron, volver a revisar</button>' +
-      '<p class="curso-nota">¿Pagaste con otro correo? Escríbenos y lo cambiamos. · <a href="#" id="cursoOtraCuenta" style="color:#8c7565">Usar otra cuenta de Google</a></p>');
-    document.getElementById('cursoReintentar').onclick = verificar;
+      '<p class="curso-nota" style="margin-top:6px">El código solo funciona <b>una vez</b> y el acceso queda ligado a este correo para siempre. Al activarlo aceptas las condiciones del curso (las encuentras en el Aviso de privacidad, dentro del menú ☰ del sitio).</p>' +
+      '<div class="curso-codigo"><p class="curso-sub" style="margin-bottom:10px"><b>¿Todavía no tienes código?</b><br>' + (PRECIO ? 'Precio: ' + esc(PRECIO) + '. ' : '') +
+      'Escríbenos por WhatsApp: te damos los datos de pago (' + esc(PAGO) + ') y, en cuanto lo recibamos, te enviamos tu código de un solo uso.</p>' +
+      '<a class="curso-btn curso-btn-wa" href="' + esc(wa) + '" target="_blank" rel="noopener">💬 Comprar por WhatsApp</a></div>' +
+      ((_adminReal && !_modoAdmin) ? '<div class="curso-codigo"><p class="curso-nota" style="margin:0 0 8px">Esta cuenta es de administrador.</p><button type="button" class="curso-btn curso-btn-claro" id="cursoModoAdmin">👑 Entrar como administrador (sin código)</button></div>' : '') +
+      '<p class="curso-nota" style="margin-top:14px"><a href="#" id="cursoReintentar" style="color:#8c7565">Ya me activaron, volver a revisar</a> · <a href="#" id="cursoOtraCuenta" style="color:#8c7565">Usar otra cuenta de Google</a></p>' + pieVersion());
     document.getElementById('cursoBtnCanjear').onclick = canjear;
     document.getElementById('cursoCodigo').addEventListener('keydown', function (e) { if (e.key === 'Enter') canjear(); });
+    document.getElementById('cursoReintentar').onclick = function (e) { e.preventDefault(); verificar(); };
+    var bm = document.getElementById('cursoModoAdmin'); if (bm) bm.onclick = function () { _modoAdmin = true; verificar(); };
     document.getElementById('cursoOtraCuenta').onclick = function (e) {
       e.preventDefault();
       var a = getAuth(); if (a) a.signOut().then(function () { pantallaLogin(); });
@@ -179,20 +186,34 @@
   }
   var _contenido = { texto: '', imagenes: [] }, _esAdmin = false, _ed = null;
 
+  // Aviso para administradores que entraron en modo administrador (sin código)
+  function bannerVista() {
+    return (_adminReal && _modoAdmin) ? '<div class="curso-vista">👑 <b>Modo administrador</b>: entraste sin código. <a href="#" id="cursoSalirVista">Ver como cliente</a></div>' : '';
+  }
+  function enlazarBanner() {
+    var a = document.getElementById('cursoSalirVista');
+    if (a) a.onclick = function (e) { e.preventDefault(); _modoAdmin = false; verificar(); };
+  }
+  // Versión de la página y del servidor (para detectar si quedó publicada una versión vieja)
+  function pieVersion() {
+    return '<p class="curso-nota" style="opacity:.5;margin-top:18px;font-size:.7rem">página ' + VERSION + ' · servidor ' + (_verServidor || 'versión anterior ⚠️') + '</p>';
+  }
+
   function pantallaVideo(d) {
     var src = urlVideo(d.video);
     if (!src) { pantallaError('El video del curso aún no está disponible. Escríbenos por WhatsApp.'); return; }
-    _esAdmin = !!d.esAdmin;
+    _esAdmin = !!d.esAdmin && !!d.modoAdmin;
     _contenido = d.contenido || { texto: '', imagenes: [] };
     _ed = null;
     var marca = esc(d.email);
     // El video va arriba, grande. NO se carga hasta que la persona toca ▶ (así un toque suelto no lo inicia solo).
-    pinta('<div class="curso-video-marco"><div class="curso-video" id="cursoVideoCaja">' +
+    pinta(bannerVista() + '<div class="curso-video-marco"><div class="curso-video" id="cursoVideoCaja">' +
       '<div class="curso-portada" id="cursoPortada"><button type="button" class="curso-play" id="cursoPlay" disabled aria-label="Ver el curso">▶</button><span>Toca para ver el curso</span></div>' +
       '<button type="button" class="curso-salir" id="cursoSalirPC">✕ Salir de pantalla completa</button></div>' +
       '<div style="text-align:right;margin-top:8px"><button type="button" class="curso-btn curso-btn-claro" id="cursoPC" style="padding:7px 16px;font-size:.82rem;margin:0">⛶ Pantalla completa (horizontal)</button></div></div>' +
       '<p class="curso-nota">Este curso es personal y está asociado a <span class="curso-correo">' + marca + '</span>. Por favor no lo compartas.</p>' +
-      '<div id="cursoExtra"></div>', true);
+      '<div id="cursoExtra"></div>' + pieVersion(), true);
+    enlazarBanner();
     ponerMarcas(d.email);
     pintarExtra();
     var btnPlay = document.getElementById('cursoPlay');
@@ -447,11 +468,12 @@
       var resp = await fetch(CONFIG.APPS_SCRIPT_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ accion: 'cursoacceso', idToken: token })
+        body: JSON.stringify({ accion: 'cursoacceso', idToken: token, modoAdmin: _modoAdmin })
       });
       var d = await resp.json();
       if (!d.ok) { pantallaError(d.error || 'No se pudo revisar tu acceso.'); return; }
       aplicarConfig(d.config);
+      _adminReal = !!d.esAdmin; _modoAdmin = !!d.modoAdmin; _verServidor = d.ver || '';
       if (d.acceso) pantallaVideo(d); else pantallaSinAcceso(d.email || user.email || '');
     } catch (e) {
       console.warn('[Curso]', e);
@@ -480,7 +502,7 @@
       var resp = await fetch(CONFIG.APPS_SCRIPT_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ accion: 'cursocanjear', idToken: token, codigo: codigo })
+        body: JSON.stringify({ accion: 'cursocanjear', idToken: token, codigo: codigo, modoAdmin: _modoAdmin })
       });
       var d = await resp.json();
       if (!d.ok) {
@@ -490,6 +512,7 @@
       }
       codigoURL = '';
       aplicarConfig(d.config);
+      _adminReal = !!d.esAdmin; _modoAdmin = !!d.modoAdmin; _verServidor = d.ver || '';
       if (d.acceso) pantallaVideo(d); else pantallaSinAcceso(d.email || user.email || '');
     } catch (e) {
       console.warn('[Curso]', e);
@@ -528,6 +551,7 @@
     pcSalir();
     cerrarVisor();
     _ed = null;
+    _modoAdmin = false;
     abierto = false;
     enMenu = false;
     ov.classList.remove('abierto');
