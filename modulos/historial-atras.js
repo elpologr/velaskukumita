@@ -71,6 +71,9 @@
           cerrar: function () { if (typeof window.cerrarPantallaAdminBazar === 'function') window.cerrarPantallaAdminBazar(); else { var m = q('#modalAdminBazar'); if (m) m.style.display = 'none'; } } },
         { id: 'qr', abierta: function () { return !!q('#modalQR.abierto'); },
           cerrar: function () { if (typeof window.cerrarModalQR === 'function') window.cerrarModalQR(); else { var m = q('#modalQR'); if (m) m.classList.remove('abierto'); } } },
+        // Curso de velas (pantalla completa)
+        { id: 'curso', abierta: function () { return !!q('#modalCurso.abierto'); },
+          cerrar: function () { if (typeof window.cerrarCurso === 'function') window.cerrarCurso(); } },
         { id: 'info-etiqueta', abierta: function () { return !!q('#modalInfoEtiqueta.abierto'); },
           cerrar: function () { if (typeof window.cerrarModalInfoEtiqueta === 'function') window.cerrarModalInfoEtiqueta(); } }
     ];

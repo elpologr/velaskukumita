@@ -1047,8 +1047,7 @@
     <!-- ===== IMAGEN DE PERFIL DE LA PÁGINA ===== -->
     <div style="display:flex; flex-direction:column; justify-content:center; align-items:center; gap:18px; padding:28px 16px; background:transparent; border-bottom:1px solid rgba(140,117,101,0.18);">
         <!-- Botón del curso (modulos/curso.js): mismo estilo que «Compartir QR» -->
-        <button type="button" class="btn-compartir-pagina" onclick="comprarCurso()">Curso de velas</button>
-        <a href="#" onclick="abrirCurso(); return false;" style="margin-top:-8px; font-size:0.8rem; color:#8c7565; text-decoration:underline; font-family:inherit;">¿Ya compraste el curso? Entra aquí</a>
+        <button type="button" class="btn-compartir-pagina" onclick="abrirMenuCurso()">Curso de velas</button>
         <div style="position:relative;">
             <div id="imgPerfilBtn"
                  onclick="event.stopPropagation(); toggleSubmenuPerfil('imagen')"
@@ -2264,13 +2263,13 @@
 <script src="admin/sin-precio.js?v=1"></script>
 <script src="modulos/zonas-imagen.js?v=5"></script>
 <script src="modulos/config-sitio.js?v=1"></script>
-<script src="modulos/curso.js?v=4"></script>
+<script src="modulos/curso.js?v=6"></script>
 <script src="admin/cuadricula.js?v=7"></script>
 <script src="modulos/mesas.js?v=10"></script>
 <script src="modulos/festividades.js?v=2"></script>
 <script src="modulos/destacados-fechas.js?v=2"></script>
 <script src="admin/editar-recorte-principal.js?v=1"></script>
-<script src="modulos/historial-atras.js?v=1"></script>
+<script src="modulos/historial-atras.js?v=2"></script>
 <script src="pwa/pwa-velas.js?v=1"></script>
 
     <!-- ── AUTO-FIX MÓVIL: detecta y elimina cualquier elemento que desborde el viewport ── -->
